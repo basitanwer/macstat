@@ -130,7 +130,10 @@ public actor Sampler {
             ranked.compactMap { process in
                 // A process that exited before its name could be read is dropped rather than shown unnamed.
                 guard let name = processNames[ProcessTracker.Key(pid: process.pid, startTime: process.startTime)] else { return nil }
-                return ProcessUsage(pid: process.pid, name: name, cpu: process.cpu, memoryBytes: process.memoryBytes, watts: process.watts)
+                return ProcessUsage(
+                    pid: process.pid, name: name, processCount: process.processCount,
+                    cpu: process.cpu, memoryBytes: process.memoryBytes, watts: process.watts
+                )
             }
         }
         return .value(ProcessList(

@@ -40,9 +40,9 @@ IOReport "Energy Model": only `GPU Energy` (nJ) still advances. `CPU Energy`, cl
 - "Show sensors" expands every plausible reading by group; verified to build and test, not yet clicked open (popover isn't scriptable).
 - Excluded on evidence: `Te*` (no proven mapping), `Tf*` (stuck at 88.2 °C), HID (doesn't track load).
 
-## M4 (uncommitted at time of writing)
+## M4 (committed as 8d910e2; app grouping uncommitted at time of writing)
 
-- Top processes: CPU / Memory / Power tabs, 86 tests. CPU times are Mach ticks (live test vs `getrusage`). Names: kernel process name, path only to undo 15–16 char truncation (versioned installs like `versions/2.1.310` otherwise show as a number).
+- Top apps: processes grouped by responsible app (`responsibility_get_pid_responsible_for_pid`), CPU / Memory / Power tabs, 90 tests. CPU times are Mach ticks (live test vs `getrusage`). Names: kernel process name, path only to undo 15–16 char truncation (versioned installs like `versions/2.1.310` otherwise show as a number).
 - Popover open costs ~2.4 % CPU (MacPulse) + 1.9 % (powermetrics). Closed cost unchanged (0.48 %).
 - When testing popover behaviour, ask the user not to use the mouse: any click closes the transient popover and invalidates measurements.
 

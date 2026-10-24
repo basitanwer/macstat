@@ -6,8 +6,10 @@ import Testing
 struct ProcessTrackerTests {
     private let start = Date(timeIntervalSinceReferenceDate: 0)
 
-    private func process(_ pid: Int32, startTime: UInt64 = 1, cpu: UInt64, memory: UInt64 = 0, energy: UInt64 = 0) -> ProcessCounters {
-        ProcessCounters(pid: pid, startTime: startTime, cpuNanoseconds: cpu, footprintBytes: memory, energyNanojoules: energy)
+    private func process(
+        _ pid: Int32, startTime: UInt64 = 1, app: Int32? = nil, cpu: UInt64, memory: UInt64 = 0, energy: UInt64 = 0
+    ) -> ProcessCounters {
+        ProcessCounters(pid: pid, startTime: startTime, responsiblePid: app, cpuNanoseconds: cpu, footprintBytes: memory, energyNanojoules: energy)
     }
 
     @Test func firstScanHasNoRankings() {
@@ -59,6 +61,52 @@ struct ProcessTrackerTests {
         #expect(rankings.byPower.first?.watts == 4.7)
     }
 
+    @Test func addsUpHelpersUnderTheirApp() throws {
+        var tracker = ProcessTracker()
+        // pid 10 is the app; 11 and 12 are its helpers; 20 is an unrelated service.
+        let before = ProcessScan(processes: [
+            process(10, startTime: 7, cpu: 0, memory: 100, energy: 0), process(11, app: 10, cpu: 0, memory: 200, energy: 0),
+            process(12, app: 10, cpu: 0, memory: 300, energy: 0), process(20, cpu: 0, memory: 50),
+        ], hiddenCount: 0)
+        _ = tracker.update(before, at: start)
+        let after = ProcessScan(processes: [
+            process(10, startTime: 7, cpu: 1_000_000_000, memory: 100, energy: 1_000_000_000),
+            process(11, app: 10, cpu: 2_000_000_000, memory: 200, energy: 2_000_000_000),
+            process(12, app: 10, cpu: 1_000_000_000, memory: 300, energy: 1_000_000_000),
+            process(20, cpu: 3_000_000_000, memory: 50),
+        ], hiddenCount: 0)
+        let result = tracker.update(after, at: start.addingTimeInterval(2))
+        let rankings = try #require(result)
+        let app = try #require(rankings.byCPU.first)
+        #expect(app.pid == 10)
+        #expect(app.startTime == 7)
+        #expect(app.processCount == 3)
+        #expect(app.cpu == 2)
+        #expect(app.watts == 2)
+        #expect(app.memoryBytes == 600)
+        #expect(rankings.byCPU.map(\.pid) == [10, 20])
+    }
+
+    @Test func helperWhoseAppIsHiddenStillCountsTowardIt() throws {
+        var tracker = ProcessTracker()
+        // The responsible process (pid 1) is root-owned and unreadable, so only its helper appears.
+        _ = tracker.update(ProcessScan(processes: [process(5, app: 1, cpu: 0)], hiddenCount: 1), at: start)
+        let result = tracker.update(ProcessScan(processes: [process(5, app: 1, cpu: 2_000_000_000)], hiddenCount: 1), at: start.addingTimeInterval(2))
+        let rankings = try #require(result)
+        let group = try #require(rankings.byCPU.first)
+        #expect(group.pid == 1)
+        #expect(group.startTime == 0)
+        #expect(group.processCount == 1)
+    }
+
+    @Test func tiesKeepAStableOrder() throws {
+        var tracker = ProcessTracker()
+        let scan = ProcessScan(processes: [process(3, cpu: 0, memory: 5), process(1, cpu: 0, memory: 5), process(2, cpu: 0, memory: 5)], hiddenCount: 0)
+        _ = tracker.update(scan, at: start)
+        let result = tracker.update(scan, at: start.addingTimeInterval(2))
+        #expect(try #require(result).byMemory.map(\.pid) == [1, 2, 3])
+    }
+
     @Test func ranksMemoryByFootprint() throws {
         var tracker = ProcessTracker(limit: 2)
         let scan = ProcessScan(processes: [process(1, cpu: 0, memory: 10), process(2, cpu: 0, memory: 30), process(3, cpu: 0, memory: 20)], hiddenCount: 0)
@@ -89,6 +137,12 @@ struct DarwinProcessReaderTests {
         let expected = ownCPUSeconds() - ownBefore
         #expect(abs(measured - expected) < max(0.05, expected * 0.15), "rusage \(measured) s vs getrusage \(expected) s (x=\(x))")
         #expect(after.footprintBytes > 0)
+    }
+
+    @Test func attributesProcessesToTheirResponsibleApp() throws {
+        // The test runner is started by Xcode or a terminal, so macOS holds another process responsible for it.
+        let me = try #require(DarwinProcessReader().scan().processes.first { $0.pid == getpid() })
+        #expect(me.responsiblePid > 0)
     }
 
     @Test func scanIsCheapAndCountsHiddenProcesses() {

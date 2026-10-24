@@ -124,6 +124,7 @@ Key contracts:
 - [x] Verified `ri_energy_nj` advances every second for other processes → Power tab (not in the original mockup)
 - [x] Top processes section (CPU / Memory / Power), app names and icons for apps, "N system processes not shown" note. Root-owned WindowServer and kernel_task never appear
 - [x] `SampleDetail` option set replaces per-reading flags; processes sampled only while the popover is open
+- [x] "Top apps": processes grouped by the app macOS holds responsible (helpers and terminal commands count toward their app; services under their own name). User confirmed Firefox, Spotify, Ghostty rows
 - [x] Escape closes the popover (verified by the user with a real click; scripted accessibility clicks can't activate the app, so they can't test this)
 - [x] Popover-open cost measured: MacPulse 2.4 % + powermetrics 1.9 % of a core, 33 MB footprint. powermetrics is restarted if it exits (10 s back-off) and stops when the popover closes
 

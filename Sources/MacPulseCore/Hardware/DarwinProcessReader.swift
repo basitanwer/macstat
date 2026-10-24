@@ -5,11 +5,16 @@ import Darwin
 public struct DarwinProcessReader: ProcessReading {
     /// `ri_user_time`/`ri_system_time` are Mach ticks (125/3 ns each on Apple Silicon), not nanoseconds.
     private let nanosecondsPerTick: Double
+    /// `responsibility_get_pid_responsible_for_pid`: undocumented, exported by libsystem. It's what attributes a
+    /// browser's helpers to the browser and terminal commands to the terminal. Missing → each process stands alone.
+    private let responsiblePid: (@convention(c) (pid_t) -> pid_t)?
 
     public init() {
         var timebase = mach_timebase_info_data_t()
         mach_timebase_info(&timebase)
         nanosecondsPerTick = timebase.denom == 0 ? 1 : Double(timebase.numer) / Double(timebase.denom)
+        responsiblePid = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid")
+            .map { unsafeBitCast($0, to: (@convention(c) (pid_t) -> pid_t).self) }
     }
 
     public func scan() -> ProcessScan {
@@ -32,9 +37,11 @@ public struct DarwinProcessReader: ProcessReading {
                 if errno == EPERM { hidden += 1 }
                 continue
             }
+            let responsible = responsiblePid?(pid) ?? pid
             processes.append(ProcessCounters(
                 pid: pid,
                 startTime: info.ri_proc_start_abstime,
+                responsiblePid: responsible > 0 ? responsible : pid,
                 cpuNanoseconds: UInt64(Double(info.ri_user_time + info.ri_system_time) * nanosecondsPerTick),
                 footprintBytes: info.ri_phys_footprint,
                 energyNanojoules: info.ri_energy_nj

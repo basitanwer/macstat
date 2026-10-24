@@ -2,7 +2,7 @@ import AppKit
 import MacPulseCore
 import SwiftUI
 
-/// Top five processes by CPU, memory or power, with real app names and icons where available.
+/// Top five apps (each with the processes it's responsible for) or background services, by CPU, memory or power.
 struct ProcessesSection: View {
     let processes: Reading<ProcessList>
     @State private var sort = Sort.cpu
@@ -14,7 +14,7 @@ struct ProcessesSection: View {
     }
 
     var body: some View {
-        PopoverSection(title: "Top processes", trailing: nil, trailingView: picker) {
+        PopoverSection(title: "Top apps", trailing: nil, trailingView: picker) {
             switch processes {
             case .value(let list):
                 let rows = rows(list)
@@ -86,7 +86,7 @@ private struct ProcessRow: View {
             Text(value).monospacedDigit().foregroundStyle(.secondary)
         }
         .font(.system(size: 12))
-        .help("\(process.name) · pid \(process.pid)")
+        .help(process.processCount == 1 ? "\(process.name) · pid \(process.pid)" : "\(process.name) and \(process.processCount - 1) helper processes")
         .accessibilityElement(children: .combine)
     }
 }
