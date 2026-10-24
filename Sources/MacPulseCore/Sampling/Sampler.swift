@@ -3,25 +3,36 @@ import Foundation
 /// Owns the state needed between samples (previous CPU ticks) and turns raw counters into snapshots.
 public actor Sampler {
     private let reader: any SystemReading
+    private let energyReader: (any EnergyReading)?
     private let coreKinds: [CoreKind]
     private var previousTicks: [CoreTicks]?
+    private var energy = EnergyTracker()
 
-    public init(reader: any SystemReading, coreKinds: [CoreKind]) {
+    /// `energyReader` is `nil` when IOReport could not be loaded; power is then reported as unavailable.
+    public init(reader: any SystemReading, energyReader: (any EnergyReading)?, coreKinds: [CoreKind]) {
         self.reader = reader
+        self.energyReader = energyReader
         self.coreKinds = coreKinds
     }
 
-    /// Records a baseline so the next `sample()` can report CPU load.
-    public func prime() {
+    /// Records baselines so the next `sample()` can report CPU load and power.
+    public func prime(at date: Date = .now) {
         previousTicks = try? reader.cpuTicks()
+        _ = samplePower(at: date)
     }
 
-    public func sample(at date: Date = .now) -> SystemSnapshot {
-        SystemSnapshot(
+    /// `includePower` is false while nothing on screen shows power, which saves the IOReport sample.
+    /// Skipping also drops the energy baseline, so a resumed reading starts fresh instead of spanning the gap.
+    public func sample(at date: Date = .now, includePower: Bool = true) -> SystemSnapshot {
+        if !includePower {
+            energy = EnergyTracker()
+        }
+        return SystemSnapshot(
             date: date,
             cpu: sampleCPU(),
             memory: sampleMemory(),
             thermal: reader.thermalLevel(),
+            power: includePower ? samplePower(at: date) : .unavailable("Collecting first sample"),
             loadAverage: reader.loadAverage(),
             uptime: reader.uptime(now: date)
         )
@@ -42,6 +53,17 @@ public actor Sampler {
             return .unavailable(reason: "CPU count changed between samples")
         }
         return .value(load)
+    }
+
+    private func samplePower(at date: Date) -> ChipPower {
+        guard let energyReader else {
+            return .unavailable("Power counters (IOReport) aren't available on this macOS version")
+        }
+        do {
+            return energy.update(try energyReader.energyCounters(), at: date)
+        } catch {
+            return .unavailable(String(describing: error))
+        }
     }
 
     private func sampleMemory() -> Reading<MemoryUsage> {

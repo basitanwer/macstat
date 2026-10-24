@@ -22,6 +22,14 @@ struct MetricFormatTests {
         #expect(MetricFormat.duration(3 * 86400 + 4 * 3600 + 59) == "3 d 4 h")
     }
 
+    @Test func wattsShowMorePrecisionBelowOneWatt() {
+        #expect(MetricFormat.watts(10.86) == "10.9 W")
+        #expect(MetricFormat.watts(1.0) == "1.0 W")
+        #expect(MetricFormat.watts(0.349) == "0.35 W")
+        #expect(MetricFormat.watts(0.02) == "0.02 W")
+        #expect(MetricFormat.watts(-0.01) == "0.00 W")
+    }
+
     @Test func loadAverageFormat() {
         #expect(MetricFormat.loadAverage(LoadAverage(one: 2.414, five: 2.08, fifteen: 1.9)) == "2.41 · 2.08 · 1.90")
     }

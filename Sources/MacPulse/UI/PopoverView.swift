@@ -18,6 +18,8 @@ struct PopoverView: View {
             Divider()
             MemorySection(memory: store.snapshot?.memory ?? .unavailable(reason: Self.collecting))
             Divider()
+            PowerSection(power: store.snapshot?.power ?? .unavailable(Self.collecting))
+            Divider()
             PopoverFooter(onQuit: onQuit)
         }
         .frame(width: 340)

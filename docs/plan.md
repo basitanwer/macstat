@@ -52,7 +52,7 @@ Key contracts:
 |---|---|---|
 | M0 | Scaffold | XcodeGen project, app + core + tests targets, git init, builds clean with zero warnings |
 | M1 | **Vertical slice** | Menu bar item showing live CPU % and memory; popover with CPU (P/E), memory breakdown and pressure, thermal state, 60 s sparklines |
-| M2 | Power | CPU/GPU/ANE/DRAM watts (IOReport); optional menu bar watts. Whole-system power and battery are out of scope (`../aldente-free`) |
+| M2 | Power | CPU/GPU/ANE/DRAM watts (IOReport). On macOS 27 only GPU is live without admin rights; the rest show as unavailable. Whole-system power and battery are out of scope (`../aldente-free`) |
 | M3 | Sensors | Read-only SMC client; CPU/GPU temperature (max/avg); fan RPM with min/max and an "Off" state |
 | M4 | Processes | Top 5 by CPU and memory in the popover; energy column only if verified |
 | D1 | Dashboard & Settings design | HTML mockups approved before M5 |
@@ -92,13 +92,16 @@ Key contracts:
 - [x] `MenuBarRenderer`: template image with P/E core bars + memory pie
 - [x] Popover UI: header, CPU section, memory section, sparkline component, footer
 - [x] Launch the app, inspect visually (light popover, dark menu bar), fix layout
-- [ ] Check the popover in dark mode (needs the system appearance switched)
-- [ ] Idle overhead is 0.5 % CPU (Release, 2 s, popover closed; 12 MB footprint), above the 0.3 % budget. Cost is AppKit redrawing the status item image; try a layer-backed custom view in M6
+- [x] Check the popover in dark mode
+- [ ] Idle overhead is 0.5 % CPU (Release, 2 s, popover closed; 13 MB footprint, flat over 3 min; re-measured after M2 with power sampled only while the popover is open), above the 0.3 % budget. Cost is AppKit redrawing the status item image; try a layer-backed custom view in M6
 
 ### M2 — Power (component-level)
-- [ ] `IOReportBridge` (dlopen, subscription lifecycle, CF memory ownership) + `EnergyDelta` unit-normalisation tests
-- [ ] `IOReportPowerCollector` (CPU / GPU / ANE / DRAM W)
-- [ ] Power section in popover; optional watts in menu bar
+- [x] Re-verify IOReport on macOS 27: only `GPU Energy` still advances; CPU/ANE/DRAM counters frozen for unprivileged apps (see feasibility)
+- [x] `IOReportEnergyReader` (dlopen, pruned subscription, CF ownership) + channel/unit mapping tests
+- [x] `EnergyTracker` (energy → W, staleness guard: flat or long-frozen counters are unavailable, never 0 W) + tests
+- [x] Power section in popover (no chip total unless every component is live); power sampled only while the popover is open (IOReport every 2 s cost +0.2 % CPU)
+- [ ] Optional watts in the menu bar: moved to M5 with the other menu bar settings
+- [ ] `Provenance` type: deferred to the M5 diagnostics table, its first real consumer (popover uses a tooltip naming IOReport)
 
 ### M3 — Temperatures & fans (read-only SMC)
 - [ ] `SMCClient` read-only (open/close, key info, read bytes); no write method exists

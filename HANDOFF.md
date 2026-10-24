@@ -1,4 +1,4 @@
-# Handoff — 2026-10-24 (end of M1)
+# Handoff — 2026-10-24 (end of M2)
 
 ## State
 
@@ -9,8 +9,7 @@
 
 ## Open items from M1
 
-- Popover not yet checked in dark mode (needs the system appearance switched; don't change it without asking).
-- Idle overhead: **0.5 % CPU**, 12 MB footprint (Release, 2 s refresh, popover closed). Budget is 0.3 %. Profiling shows the cost is AppKit redrawing the status item image every sample. Rounding values to visible steps didn't help (bars change every sample) and was reverted. Next idea for M6: a layer-backed custom view in the status item instead of a new `NSImage` per sample.
+- Idle overhead: **0.5 % CPU**, 13 MB footprint flat over 3 min (Release, 2 s refresh, popover closed; re-measured after M2). Power is sampled only while the popover is open: sampling IOReport every 2 s added 0.2 % CPU. Budget is 0.3 %. Profiling shows the cost is AppKit redrawing the status item image every sample. Rounding values to visible steps didn't help (bars change every sample) and was reverted. Next idea for M6: a layer-backed custom view in the status item instead of a new `NSImage` per sample.
 - On macOS 27 the popover is quite translucent over busy windows. It's native behaviour; ask the user before adding an opaque background.
 
 ## Gotchas learned
@@ -19,11 +18,16 @@
 - Run `xcodegen generate` after adding or removing files, or the new files won't compile.
 - In the IODeviceTree, `logical-cpu-id` is a CFNumber while `cluster-type` is raw bytes (`"E\0"`/`"P\0"`). `CoreTopology.integer` accepts both.
 - In SwiftUI, use `.focusable(false)` on popover buttons; `.focusEffectDisabled()` didn't remove the initial focus ring.
+- Xcode 26.6 on macOS 27 prints CoreSimulator/DVTCoreDevice plugin errors during `xcodebuild`; they're harmless for this macOS-only project. Filter on `** BUILD` / `** TEST` lines.
 - Popover screenshots for checking: `osascript -e 'tell application "System Events" to tell process "MacPulse" to click menu bar item 1 of menu bar 1'`, then `screencapture -x`.
+
+## M2 finding (macOS 27)
+
+IOReport "Energy Model": only `GPU Energy` (nJ) still advances. `CPU Energy`, cluster CPU, `ANE0` and `DRAM0` (mJ) stayed frozen for 122 s under full load, with rare irregular jumps. There's no unprivileged refresh call (`powermetrics` imports nothing extra) and no other live energy channel among 9,542. Decision: ship GPU power; CPU/ANE/DRAM show "—" with the reason whenever their counter stops advancing (so 26.x still gets them). Don't substitute SMC `P*` keys.
 
 ## Next steps
 
-1. Start M2: re-verify IOReport "Energy Model" on macOS 27, then `IOReportBridge` (dlopen) + `IOReportPowerCollector` + power section. Add `Provenance` with it.
+1. M2 done (uncommitted at time of writing): `IOReportEnergyReader`, `EnergyTracker`, Power section. 48 tests pass. Next is M3. Open question for the user: on macOS 27 three of four power rows are always "—" (hide them, or keep?).
 2. M3 (SMC temps/fans, read-only), M4 (processes), D1 (Dashboard/Settings HTML mockups for approval), M5, M6.
 
 ## Verified facts worth not re-deriving

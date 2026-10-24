@@ -53,6 +53,7 @@ final class StatusItemController: NSObject {
         } else if popover.isShown {
             popover.performClose(sender)
         } else {
+            store.detailVisible = true
             popover.contentViewController = makePopoverContent()
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             NSApp.activate()
@@ -70,6 +71,7 @@ final class StatusItemController: NSObject {
 
 extension StatusItemController: NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
+        store.detailVisible = false
         popover.contentViewController = nil
     }
 }

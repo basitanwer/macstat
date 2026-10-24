@@ -20,6 +20,12 @@ public enum MetricFormat {
         return "\(minutes) m"
     }
 
+    /// Two decimals below 1 W, so a small but real draw (an idle GPU at 0.02 W) doesn't read as zero.
+    public static func watts(_ watts: Double) -> String {
+        let value = max(0, watts)
+        return String(format: value < 1 ? "%.2f W" : "%.1f W", value)
+    }
+
     public static func loadAverage(_ load: LoadAverage) -> String {
         String(format: "%.2f · %.2f · %.2f", load.one, load.five, load.fifteen)
     }

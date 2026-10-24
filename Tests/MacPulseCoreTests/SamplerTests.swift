@@ -28,12 +28,26 @@ private final class FakeReader: SystemReading, @unchecked Sendable {
     func uptime(now: Date) -> TimeInterval? { 60 }
 }
 
+private final class FakeEnergyReader: EnergyReading, @unchecked Sendable {
+    // Accessed only from the Sampler actor, one call at a time.
+    var samples: [[PowerComponent: Int64]]
+
+    init(samples: [[PowerComponent: Int64]]) {
+        self.samples = samples
+    }
+
+    func energyCounters() throws -> EnergyCounters {
+        guard !samples.isEmpty else { throw HardwareError.ioReport("no samples") }
+        return EnergyCounters(nanojoules: samples.removeFirst())
+    }
+}
+
 struct SamplerTests {
     private let idle = [CoreTicks(user: 0, system: 0, idle: 0, nice: 0)]
     private let half = [CoreTicks(user: 50, system: 0, idle: 50, nice: 0)]
 
     @Test func firstSampleWithoutBaselineIsUnavailable() async {
-        let sampler = Sampler(reader: FakeReader(tickSamples: [idle, half]), coreKinds: [.performance])
+        let sampler = Sampler(reader: FakeReader(tickSamples: [idle, half]), energyReader: nil, coreKinds: [.performance])
         let first = await sampler.sample()
         #expect(first.cpu == .unavailable(reason: "Collecting first sample"))
         let second = await sampler.sample()
@@ -41,7 +55,7 @@ struct SamplerTests {
     }
 
     @Test func primedSamplerReportsLoadImmediately() async {
-        let sampler = Sampler(reader: FakeReader(tickSamples: [idle, half]), coreKinds: [.performance])
+        let sampler = Sampler(reader: FakeReader(tickSamples: [idle, half]), energyReader: nil, coreKinds: [.performance])
         await sampler.prime()
         let snapshot = await sampler.sample()
         #expect(snapshot.cpu.value?.performance == 0.5)
@@ -52,24 +66,48 @@ struct SamplerTests {
 
     @Test func readerErrorsBecomeUnavailableReadings() async {
         let reader = FakeReader(tickSamples: [], memoryError: .sysctl("hw.memsize"))
-        let snapshot = await Sampler(reader: reader, coreKinds: []).sample()
+        let snapshot = await Sampler(reader: reader, energyReader: nil, coreKinds: []).sample()
         #expect(snapshot.cpu == .unavailable(reason: "host_processor_info failed (5)"))
         #expect(snapshot.memory == .unavailable(reason: "sysctl hw.memsize unavailable"))
+        #expect(snapshot.power[.cpu].unavailableReason?.contains("IOReport") == true)
+    }
+
+    @Test func primedSamplerReportsPowerFromEnergyReader() async {
+        let energy = FakeEnergyReader(samples: [[.cpu: 0, .gpu: 0], [.cpu: 4_000_000_000, .gpu: 200_000_000]])
+        let sampler = Sampler(reader: FakeReader(tickSamples: [idle, half]), energyReader: energy, coreKinds: [])
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        await sampler.prime(at: start)
+        let snapshot = await sampler.sample(at: start.addingTimeInterval(2))
+        #expect(snapshot.power[.cpu] == .value(2))
+        #expect(snapshot.power[.gpu] == .value(0.1))
+    }
+
+    @Test func skippingPowerDropsTheBaseline() async {
+        let energy = FakeEnergyReader(samples: [[.cpu: 0, .gpu: 0], [.cpu: 4_000_000_000, .gpu: 0], [.cpu: 8_000_000_000, .gpu: 0]])
+        let sampler = Sampler(reader: FakeReader(tickSamples: [idle, half, half, half]), energyReader: energy, coreKinds: [])
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        await sampler.prime(at: start)
+        let hidden = await sampler.sample(at: start.addingTimeInterval(2), includePower: false)
+        #expect(hidden.power[.cpu] == .unavailable(reason: "Collecting first sample"))
+        let resumed = await sampler.sample(at: start.addingTimeInterval(4))
+        #expect(resumed.power[.cpu] == .unavailable(reason: "Collecting first sample"))
+        let live = await sampler.sample(at: start.addingTimeInterval(6))
+        #expect(live.power[.cpu] == .value(2))
     }
 
     @Test func coreCountChangeIsReported() async {
         let two = idle + idle
-        let sampler = Sampler(reader: FakeReader(tickSamples: [idle, two]), coreKinds: [])
+        let sampler = Sampler(reader: FakeReader(tickSamples: [idle, two]), energyReader: nil, coreKinds: [])
         await sampler.prime()
         #expect(await sampler.sample().cpu == .unavailable(reason: "CPU count changed between samples"))
     }
 
     @Test @MainActor func storeRecordsHistoryOnlyForValidReadings() {
         let store = MetricsStore(machine: MachineInfo(chipName: nil, physicalMemory: nil, coreKinds: []),
-                                 sampler: Sampler(reader: FakeReader(tickSamples: []), coreKinds: []))
+                                 sampler: Sampler(reader: FakeReader(tickSamples: []), energyReader: nil, coreKinds: []))
         let load = CPULoad(user: 0.2, system: 0.1, perCore: [], performance: nil, efficiency: nil)
-        store.apply(SystemSnapshot(date: .now, cpu: .value(load), memory: .unavailable(reason: "x"), thermal: .nominal, loadAverage: nil, uptime: nil))
-        store.apply(SystemSnapshot(date: .now, cpu: .unavailable(reason: "x"), memory: .unavailable(reason: "x"), thermal: .nominal, loadAverage: nil, uptime: nil))
+        store.apply(SystemSnapshot(date: .now, cpu: .value(load), memory: .unavailable(reason: "x"), thermal: .nominal, power: .unavailable("x"), loadAverage: nil, uptime: nil))
+        store.apply(SystemSnapshot(date: .now, cpu: .unavailable(reason: "x"), memory: .unavailable(reason: "x"), thermal: .nominal, power: .unavailable("x"), loadAverage: nil, uptime: nil))
         #expect(store.cpuHistory.elements.count == 1)
         #expect(abs((store.cpuHistory.last ?? 0) - 0.3) < 1e-9)
     }

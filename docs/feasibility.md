@@ -3,7 +3,7 @@
 Verified on 2026-10-24 on the target machine: **MacBook Pro 16" M2 Pro (8P + 4E cores), 32 GB, macOS 26.5.2, Xcode 26.6, Swift 6.3.**
 Every "Verified" row below was read live on this Mac by a non-root process, using throwaway C/Obj-C probes (not part of the app).
 
-**Re-check after updating to macOS 27.0.1 (same day):** SMC reads still work without root (2,360 keys, up from 2,232; 54 plausible `Tp*` CPU sensors, 10 `Tg*` GPU sensors; both fans readable). CPU/memory paths verified by the M1 build. IOReport not yet re-checked on 27; do that at the start of M2.
+**Re-check after updating to macOS 27.0.1 (same day):** SMC reads still work without root (2,360 keys, up from 2,232; 54 plausible `Tp*` CPU sensors, 10 `Tg*` GPU sensors; both fans readable). CPU/memory paths verified by the M1 build. **IOReport on 27:** all channels still exist, but only `GPU Energy` advances; CPU/ANE/DRAM energy counters are frozen for unprivileged readers (see the power rows).
 
 ## API classification
 
@@ -24,7 +24,8 @@ Every "Verified" row below was read live on this Mac by a non-root process, usin
 | Memory pressure | `DispatchSource.makeMemoryPressureSource` + `kern.memorystatus_vm_pressure_level` | Public | Yes | High | Event-driven, so it adds no polling cost |
 | Swap | `sysctl vm.swapusage` | Public | Yes | High | |
 | Thermal state | `ProcessInfo.thermalState` + notification | Public | Yes | High | Coarse (nominal/fair/serious/critical); the only *official* thermal signal |
-| **CPU / GPU / ANE / DRAM power** | `libIOReport` "Energy Model" group, energy delta per interval | Undocumented (private dylib) | Yes (CPU ≈ 10.9 W, GPU ≈ 0.35 W, DRAM 1.6 W) | Medium-high | The same counters `powermetrics` reads, without root. Units vary by channel (mJ / µJ / nJ), so normalise by the `UnitLabel` |
+| **GPU power** | `libIOReport` "Energy Model" → `GPU Energy` (nJ), energy delta per interval | Undocumented (private dylib) | Yes, on 26.5 and 27.0.1 (≈ 0.35 W idle) | Medium-high | The only energy counter of 9,542 IOReport channels that still advances every second on macOS 27 |
+| **CPU / ANE / DRAM power** | `libIOReport` "Energy Model" → `CPU Energy`, `EACC_CPU`/`PACC*_CPU`, `ANE0`, `DRAM0` (mJ) | Undocumented (private dylib) | **26.5: live** (CPU ≈ 10.9 W, DRAM 1.6 W). **27.0.1: frozen for unprivileged apps** | 26.x: medium-high. 27: unavailable | On 27 the raw counters didn't change for 122 s, even with 8 cores fully loaded. They occasionally jump by hundreds of joules at irregular times, probably when a privileged client reads them. `powermetrics` imports no extra refresh call. MacPulse shows these as unavailable when the counter stops advancing, never as 0 W |
 | **CPU temperature** | SMC keys `Tp**` (P/E-core die sensors) | Undocumented (AppleSMC user client) | Yes (50–72 °C, ~40 keys) | Medium | Apple doesn't publish key→location maps. Show **CPU (max / avg of die sensors)**, never "core N" |
 | **GPU temperature** | SMC keys `Tg**` | Undocumented | Yes (50–57 °C) | Medium | Same caveat |
 | Other temps (SSD, ambient, palm rest) | SMC `TH0*`, `TaL*`/`TaR*` | Undocumented | Yes | Low-medium | Diagnostics window only, with raw key names |
@@ -45,6 +46,7 @@ Every "Verified" row below was read live on this Mac by a non-root process, usin
 2. **Not sandboxed / not App Store.** The AppleSMC user client and IOReport are blocked by the App Sandbox. Distribution: Developer ID / local build. Hardened Runtime stays on.
 3. **Undocumented sources sit behind a protocol** (`SensorReading` providers). If a key or symbol disappears, that provider reports `.unavailable(reason)` and the UI shows "—" with a tooltip. Nothing crashes and nothing substitutes another sensor.
 4. **IOReport loaded via `dlopen`/`dlsym`**, not linked, so a missing symbol degrades gracefully instead of failing at launch.
+7. **Staleness guard for energy counters.** A counter is only trusted while it advances. `CPU Energy` is never legitimately flat, so if it hasn't changed for 10 s, every PMGR channel (CPU, ANE, DRAM) is reported unavailable. `GPU Energy` comes from a different driver and is guarded on its own. SMC `P*` keys are not used as a stand-in: their meanings are undocumented.
 5. **Temperature keys are discovered, not hard-coded.** At launch we enumerate SMC keys once (`#KEY`, ~2,200 keys, about 30 ms), keep the `Tp*`/`Tg*` keys with type `flt ` and values in a plausible range (10–110 °C), then poll only that set.
 6. **Labelling rule:** every value carries a `Provenance` (`.official`, `.undocumented`, `.derived`) shown in the diagnostics window and in tooltips.
 

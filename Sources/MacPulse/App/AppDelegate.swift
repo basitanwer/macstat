@@ -8,7 +8,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let machine = MachineInfo.current()
-        let store = MetricsStore(machine: machine, sampler: Sampler(reader: DarwinSystemReader(), coreKinds: machine.coreKinds))
+        let store = MetricsStore(machine: machine, sampler: Sampler(
+            reader: DarwinSystemReader(), energyReader: IOReportEnergyReader(), coreKinds: machine.coreKinds
+        ))
         statusItem = StatusItemController(store: store)
         store.start()
         self.store = store
