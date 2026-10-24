@@ -33,7 +33,7 @@ Every "Verified" row below was read live on this Mac by a non-root process, usin
 | **Fan RPM (actual / min / max / target / mode)** | SMC `FNum`, `F{n}Ac/Mn/Mx/Tg/Md` | Undocumented | Yes (2 fans, 1350–5349 and 1458–5777 RPM) | High | Fans were **0 RPM** at idle. Apple Silicon parks fans at low load, so the UI shows "Off" rather than an error |
 | Per-process CPU and memory | `proc_listallpids` + `proc_pidinfo(PROC_PIDTASKINFO)` / `proc_pid_rusage` | Public (libproc) | Expected | High (own processes) | Root-owned processes return EPERM without privilege. The list is labelled "your processes"; a count of hidden processes is planned |
 | Per-process energy | `proc_pid_rusage` v6 `ri_energy_nj` / `ri_billed_energy` | Public header, sparse docs | To verify in M4 | Medium | Shown only if values are non-zero and monotonic; otherwise hidden. Not equivalent to Activity Monitor's "Energy Impact" score, which is an undisclosed formula |
-| `powermetrics` | `/usr/bin/powermetrics` | Privileged | Confirmed it refuses without root | — | **Not used.** IOReport provides the same energy data without elevation |
+| `powermetrics` | `/usr/bin/powermetrics -f plist` (`processor.cpu_power/gpu_power/ane_power`, mW; `elapsed_ns`) | Privileged (opt-in sudo rule) | Yes on 27.0.1: live CPU ≈ 1.5–3.5 W, GPU ≈ 0.1–0.3 W | High | Used only when the user installs the rule, only while the popover is open. No DRAM figure |
 | **Fan control (writes)** | SMC writes `F{n}Md`, `F{n}Tg` (and `Ftst` unlock on Apple Silicon) | Privileged + undocumented | **Not attempted** | — | Needs a root helper (`SMAppService` daemon). Risk: the SMC firmware reclaims control, and a write can stick across sleep. **Out of scope for the MVP.** Investigation only (see below) |
 
 ## Out of scope
@@ -42,7 +42,7 @@ Every "Verified" row below was read live on this Mac by a non-root process, usin
 
 ## Decisions
 
-1. **No admin rights in the MVP.** Every metric shipped in v1 works as a normal user. `powermetrics` and SMC writes are excluded.
+1. **No admin rights by default.** Every metric works as a normal user. **Amended 2026-10-24 (user decision):** because macOS 27 freezes CPU energy for unprivileged apps, MacPulse can optionally run `powermetrics` through a sudo rule the user installs, pinned to exact arguments (`docs/admin-power.md`). `powermetrics` holds the private entitlement `com.apple.private.pmgr.nrg.reporting`, which is likely what unlocks live counters; root alone probably isn't enough, so a self-written root helper was rejected. SMC writes stay excluded.
 2. **Not sandboxed / not App Store.** The AppleSMC user client and IOReport are blocked by the App Sandbox. Distribution: Developer ID / local build. Hardened Runtime stays on.
 3. **Undocumented sources sit behind a protocol** (`SensorReading` providers). If a key or symbol disappears, that provider reports `.unavailable(reason)` and the UI shows "—" with a tooltip. Nothing crashes and nothing substitutes another sensor.
 4. **IOReport loaded via `dlopen`/`dlsym`**, not linked, so a missing symbol degrades gracefully instead of failing at launch.

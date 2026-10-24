@@ -35,7 +35,7 @@ public struct EnergyTracker: Sendable {
                 watts[component] = reading
             }
         }
-        return ChipPower(watts: watts)
+        return ChipPower(watts: watts, sources: watts.compactMapValues { $0.value == nil ? nil : .ioReport })
     }
 
     private mutating func update(_ group: Group, counters: EnergyCounters, at date: Date) -> [(PowerComponent, Reading<Double>)] {

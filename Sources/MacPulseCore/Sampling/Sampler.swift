@@ -4,21 +4,27 @@ import Foundation
 public actor Sampler {
     private let reader: any SystemReading
     private let energyReader: (any EnergyReading)?
+    private let privilegedPower: (any PrivilegedPowerSource)?
     private let coreKinds: [CoreKind]
     private var previousTicks: [CoreTicks]?
     private var energy = EnergyTracker()
 
     /// `energyReader` is `nil` when IOReport could not be loaded; power is then reported as unavailable.
-    public init(reader: any SystemReading, energyReader: (any EnergyReading)?, coreKinds: [CoreKind]) {
+    /// `privilegedPower` supplies live values where macOS hides them from unprivileged apps (CPU on macOS 27).
+    public init(
+        reader: any SystemReading, energyReader: (any EnergyReading)?,
+        privilegedPower: (any PrivilegedPowerSource)? = nil, coreKinds: [CoreKind]
+    ) {
         self.reader = reader
         self.energyReader = energyReader
+        self.privilegedPower = privilegedPower
         self.coreKinds = coreKinds
     }
 
     /// Records baselines so the next `sample()` can report CPU load and power.
     public func prime(at date: Date = .now) {
         previousTicks = try? reader.cpuTicks()
-        _ = samplePower(at: date)
+        _ = sampleEnergyCounters(at: date)
     }
 
     /// `includePower` is false while nothing on screen shows power, which saves the IOReport sample.
@@ -26,6 +32,7 @@ public actor Sampler {
     public func sample(at date: Date = .now, includePower: Bool = true) -> SystemSnapshot {
         if !includePower {
             energy = EnergyTracker()
+            privilegedPower?.stop()
         }
         return SystemSnapshot(
             date: date,
@@ -56,6 +63,13 @@ public actor Sampler {
     }
 
     private func samplePower(at date: Date) -> ChipPower {
+        privilegedPower?.start()
+        let counters = sampleEnergyCounters(at: date)
+        guard let sample = privilegedPower?.latestSample(at: date) else { return counters }
+        return counters.overriding(with: sample)
+    }
+
+    private func sampleEnergyCounters(at date: Date) -> ChipPower {
         guard let energyReader else {
             return .unavailable("Power counters (IOReport) aren't available on this macOS version")
         }

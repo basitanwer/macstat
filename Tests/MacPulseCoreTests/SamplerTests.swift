@@ -42,6 +42,16 @@ private final class FakeEnergyReader: EnergyReading, @unchecked Sendable {
     }
 }
 
+private final class FakePrivilegedPower: PrivilegedPowerSource, @unchecked Sendable {
+    // Accessed only from the Sampler actor, one call at a time.
+    var running = false
+    var sample: PowermetricsSample?
+
+    func start() { running = true }
+    func stop() { running = false }
+    func latestSample(at date: Date) -> PowermetricsSample? { running ? sample : nil }
+}
+
 struct SamplerTests {
     private let idle = [CoreTicks(user: 0, system: 0, idle: 0, nice: 0)]
     private let half = [CoreTicks(user: 50, system: 0, idle: 50, nice: 0)]
@@ -93,6 +103,21 @@ struct SamplerTests {
         #expect(resumed.power[.cpu] == .unavailable(reason: "Collecting first sample"))
         let live = await sampler.sample(at: start.addingTimeInterval(6))
         #expect(live.power[.cpu] == .value(2))
+    }
+
+    @Test func privilegedPowerRunsOnlyWhilePowerIsShown() async {
+        let privileged = FakePrivilegedPower()
+        privileged.sample = PowermetricsSample(elapsed: 1, watts: [.cpu: 3])
+        let sampler = Sampler(reader: FakeReader(tickSamples: [idle, half, half, half]), energyReader: nil,
+                              privilegedPower: privileged, coreKinds: [])
+        await sampler.prime()
+        #expect(!privileged.running)
+        let shown = await sampler.sample()
+        #expect(shown.power[.cpu] == .value(3))
+        #expect(shown.power.sources[.cpu] == .powermetrics)
+        #expect(shown.power[.gpu].unavailableReason?.contains("IOReport") == true)
+        _ = await sampler.sample(includePower: false)
+        #expect(!privileged.running)
     }
 
     @Test func coreCountChangeIsReported() async {

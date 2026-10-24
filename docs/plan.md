@@ -7,6 +7,7 @@ See [feasibility.md](feasibility.md) for the data sources behind each metric.
 | Topic | Decision |
 |---|---|
 | Scope | No whole-system power or battery (covered by `../aldente-free`) |
+| Admin rights | None required. Optional sudo rule for `powermetrics` gives live CPU/GPU/ANE power on macOS 27 (`docs/admin-power.md`) |
 | Hardware | Apple Silicon only. M2 Pro fully verified; other M-series chips work through runtime discovery and show "—" for anything not found. No Intel |
 | Distribution | Local ad-hoc signed build. No Developer ID or notarization for now |
 | History | In memory only: 1 h at the sampling rate + 24 h at 1-minute averages. Nothing written to disk |
@@ -100,6 +101,8 @@ Key contracts:
 - [x] `IOReportEnergyReader` (dlopen, pruned subscription, CF ownership) + channel/unit mapping tests
 - [x] `EnergyTracker` (energy → W, staleness guard: flat or long-frozen counters are unavailable, never 0 W) + tests
 - [x] Power section in popover (no chip total unless every component is live); power sampled only while the popover is open (IOReport every 2 s cost +0.2 % CPU)
+- [x] Optional `powermetrics` source via sudo rule: parser, monitor (runs only while the popover is open, `sudo -n -l` check), per-component override, source tooltips, `docs/admin-power.md` + tests
+- [ ] End-to-end check and overhead measurement with the rule installed (user installs it; this session can't grant sudo permissions)
 - [ ] Optional watts in the menu bar: moved to M5 with the other menu bar settings
 - [ ] `Provenance` type: deferred to the M5 diagnostics table, its first real consumer (popover uses a tooltip naming IOReport)
 

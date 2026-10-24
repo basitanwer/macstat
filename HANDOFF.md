@@ -25,6 +25,14 @@
 
 IOReport "Energy Model": only `GPU Energy` (nJ) still advances. `CPU Energy`, cluster CPU, `ANE0` and `DRAM0` (mJ) stayed frozen for 122 s under full load, with rare irregular jumps. There's no unprivileged refresh call (`powermetrics` imports nothing extra) and no other live energy channel among 9,542. Decision: ship GPU power; CPU/ANE/DRAM show "—" with the reason whenever their counter stops advancing (so 26.x still gets them). Don't substitute SMC `P*` keys.
 
+## Optional admin route (in progress, uncommitted)
+
+- User chose the opt-in sudo rule for `powermetrics` (reviewed by a Fable agent: `powermetrics` has the private entitlement `com.apple.private.pmgr.nrg.reporting`, so a self-written root helper likely still sees frozen counters).
+- Code done and tested (55 tests): `PowermetricsParser`, `PowermetricsMonitor`, `ChipPower.overriding`, source tooltips, `docs/admin-power.md`.
+- The session's permission classifier blocked installing `/etc/sudoers.d/macpulse`; the user installs it from Terminal (command in `docs/admin-power.md`).
+- After it's installed: open the popover, confirm live CPU power with the powermetrics tooltip, and measure overhead while the popover is open (expected 1–3 % of a core).
+- `proc_pid_rusage` `ri_energy_nj` still advances unprivileged on 27; use it for M4's energy column.
+
 ## Next steps
 
 1. M2 done (uncommitted at time of writing): `IOReportEnergyReader`, `EnergyTracker`, Power section. 48 tests pass. Next is M3. Open question for the user: on macOS 27 three of four power rows are always "—" (hide them, or keep?).

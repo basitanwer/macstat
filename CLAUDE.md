@@ -26,7 +26,7 @@ Swift 6 strict concurrency, warnings are errors, macOS 14+, ad-hoc signing, no s
 
 - Never fabricate a reading or substitute an unrelated sensor. Missing data is `Reading.unavailable(reason:)` and renders as "—" with the reason as a tooltip.
 - Label undocumented sources (SMC, IOReport, HID) as such; keep them behind small readers that fail gracefully. IOReport is loaded via `dlopen`.
-- No admin rights, no `powermetrics`, no SMC writes. Fan control is a separate future milestone.
+- No admin rights by default and no SMC writes. One opt-in exception (user decision, 2026-10-24): `powermetrics` via a password-free sudo rule pinned to exact arguments, for live CPU power on macOS 27 (`docs/admin-power.md`). The app must keep working without it. Fan control is a separate future milestone.
 - Out of scope: whole-system power and battery (the user builds that in `../aldente-free`).
 - Hardware readers are stateless `Sendable` structs; state and delta math live in the Sampler and pure calculators so they can be tested with fakes.
 - New UI surfaces get an HTML mockup approved by the user before implementation.

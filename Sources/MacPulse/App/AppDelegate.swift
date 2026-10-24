@@ -9,7 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let machine = MachineInfo.current()
         let store = MetricsStore(machine: machine, sampler: Sampler(
-            reader: DarwinSystemReader(), energyReader: IOReportEnergyReader(), coreKinds: machine.coreKinds
+            reader: DarwinSystemReader(), energyReader: IOReportEnergyReader(),
+            privilegedPower: PowermetricsMonitor(), coreKinds: machine.coreKinds
         ))
         statusItem = StatusItemController(store: store)
         store.start()

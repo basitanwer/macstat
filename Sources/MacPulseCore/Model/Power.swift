@@ -15,12 +15,32 @@ public struct EnergyCounters: Sendable, Equatable {
     }
 }
 
+/// Where a power reading came from, shown in tooltips.
+public enum PowerSource: Sendable, Equatable {
+    /// IOReport energy counters (undocumented, no admin rights needed).
+    case ioReport
+    /// Apple's `powermetrics`, run through the user's optional sudo rule.
+    case powermetrics
+}
+
 /// Average power per component over the last interval in which its counter advanced.
 public struct ChipPower: Sendable, Equatable {
     public var watts: [PowerComponent: Reading<Double>]
+    public var sources: [PowerComponent: PowerSource]
 
-    public init(watts: [PowerComponent: Reading<Double>]) {
+    public init(watts: [PowerComponent: Reading<Double>], sources: [PowerComponent: PowerSource] = [:]) {
         self.watts = watts
+        self.sources = sources
+    }
+
+    /// Replaces readings with fresher privileged values where `sample` has them.
+    public func overriding(with sample: PowermetricsSample) -> ChipPower {
+        var merged = self
+        for (component, value) in sample.watts {
+            merged.watts[component] = .value(value)
+            merged.sources[component] = .powermetrics
+        }
+        return merged
     }
 
     public subscript(component: PowerComponent) -> Reading<Double> {

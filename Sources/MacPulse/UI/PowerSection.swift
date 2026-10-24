@@ -7,10 +7,9 @@ struct PowerSection: View {
     var body: some View {
         PopoverSection(title: "Power", trailing: power.total.map { "chip \(MetricFormat.watts($0))" }) {
             ForEach(Self.rows, id: \.component) { row in
-                PowerRow(label: row.label, reading: power[row.component])
+                PowerRow(label: row.label, reading: power[row.component], source: power.sources[row.component])
             }
         }
-        .help("Energy counters from IOReport, an undocumented macOS interface. Whole-system and battery power aren't shown.")
     }
 
     private static let rows: [(component: PowerComponent, label: String)] = [
@@ -24,11 +23,13 @@ private struct PowerRow: View {
 
     let label: String
     let reading: Reading<Double>
+    let source: PowerSource?
 
     var body: some View {
         switch reading {
         case .value(let watts):
             MeterRow(label: label, fraction: watts / Self.fullScaleWatts, value: MetricFormat.watts(watts))
+                .help(sourceNote)
         case .unavailable(let reason):
             HStack(spacing: 8) {
                 Text(label).foregroundStyle(.secondary).frame(width: 74, alignment: .leading)
@@ -36,9 +37,16 @@ private struct PowerRow: View {
                 Text("—").foregroundStyle(.tertiary).frame(width: 52, alignment: .trailing)
             }
             .font(.system(size: 12))
-            .help(reason)
+            .help("\(reason) CPU power on macOS 27 needs the optional admin rule (docs/admin-power.md).")
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(label) power unavailable: \(reason)")
+        }
+    }
+
+    private var sourceNote: String {
+        switch source {
+        case .powermetrics: "From Apple's powermetrics, via the optional admin rule."
+        case .ioReport, nil: "From IOReport energy counters, an undocumented macOS interface."
         }
     }
 }
