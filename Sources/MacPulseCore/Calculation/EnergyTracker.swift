@@ -5,7 +5,9 @@ import Foundation
 /// Components share a "liveness" counter when they come from the same driver: CPU energy is never
 /// legitimately flat, so when it stops changing, the neural engine and memory counters from the same
 /// power manager are treated as stale too. On macOS 27 these counters stay frozen for this app and jump
-/// only occasionally, so a jump after a long pause is discarded rather than shown as a spike.
+/// only occasionally, so a jump after a long pause is discarded rather than shown as a spike. The first change after
+/// a new baseline is discarded too: the baseline may have been taken while the counter was frozen (before
+/// `powermetrics` woke it), so that change can hold energy from long before the baseline.
 public struct EnergyTracker: Sendable {
     struct Group: Sendable {
         let liveness: PowerComponent
@@ -23,6 +25,8 @@ public struct EnergyTracker: Sendable {
     private var baselines: [PowerComponent: Int64] = [:]
     private var lastChange: [PowerComponent: Date] = [:]
     private var lastReadings: [PowerComponent: Reading<Double>] = [:]
+    /// Liveness counters seen changing since their baseline, so `lastChange` is a real change time.
+    private var confirmed: Set<PowerComponent> = []
 
     public init(staleAfter: TimeInterval = 10) {
         self.staleAfter = staleAfter
@@ -57,10 +61,16 @@ public struct EnergyTracker: Sendable {
         let window = date.timeIntervalSince(changedAt)
         defer { rebase(group, counters: counters, at: date) }
         guard key > previousKey else {
+            confirmed.insert(group.liveness)
             return markAll(group, .unavailable(reason: "Energy counter reset"))
         }
         guard window > 0, window <= staleAfter else {
+            confirmed.insert(group.liveness)
             return markAll(group, .unavailable(reason: Self.frozenReason))
+        }
+        guard confirmed.contains(group.liveness) else {
+            confirmed.insert(group.liveness)
+            return markAll(group, .unavailable(reason: "Collecting first sample"))
         }
 
         return group.members.map { component in

@@ -83,25 +83,28 @@ struct SamplerTests {
     }
 
     @Test func primedSamplerReportsPowerFromEnergyReader() async {
-        let energy = FakeEnergyReader(samples: [[.cpu: 0, .gpu: 0], [.cpu: 4_000_000_000, .gpu: 200_000_000]])
-        let sampler = Sampler(reader: FakeReader(tickSamples: [idle, half]), energyReader: energy, coreKinds: [])
+        let energy = FakeEnergyReader(samples: [[.cpu: 0, .gpu: 0], [.cpu: 1, .gpu: 1], [.cpu: 4_000_000_001, .gpu: 200_000_001]])
+        let sampler = Sampler(reader: FakeReader(tickSamples: [idle, half, half]), energyReader: energy, coreKinds: [])
         let start = Date(timeIntervalSinceReferenceDate: 0)
         await sampler.prime(at: start)
-        let snapshot = await sampler.sample(at: start.addingTimeInterval(2))
+        // The first change only shows the counters are live.
+        #expect(await sampler.sample(at: start.addingTimeInterval(2)).power[.cpu] == .unavailable(reason: "Collecting first sample"))
+        let snapshot = await sampler.sample(at: start.addingTimeInterval(4))
         #expect(snapshot.power[.cpu] == .value(2))
         #expect(snapshot.power[.gpu] == .value(0.1))
     }
 
     @Test func skippingPowerDropsTheBaseline() async {
-        let energy = FakeEnergyReader(samples: [[.cpu: 0, .gpu: 0], [.cpu: 4_000_000_000, .gpu: 0], [.cpu: 8_000_000_000, .gpu: 0]])
-        let sampler = Sampler(reader: FakeReader(tickSamples: [idle, half, half, half]), energyReader: energy, coreKinds: [])
+        let energy = FakeEnergyReader(samples: [[.cpu: 0, .gpu: 0], [.cpu: 4_000_000_000, .gpu: 0], [.cpu: 8_000_000_000, .gpu: 0], [.cpu: 12_000_000_000, .gpu: 0]])
+        let sampler = Sampler(reader: FakeReader(tickSamples: [idle, half, half, half, half]), energyReader: energy, coreKinds: [])
         let start = Date(timeIntervalSinceReferenceDate: 0)
         await sampler.prime(at: start)
         let hidden = await sampler.sample(at: start.addingTimeInterval(2), detail: [])
         #expect(hidden.power[.cpu] == .unavailable(reason: "Collecting first sample"))
         let resumed = await sampler.sample(at: start.addingTimeInterval(4))
         #expect(resumed.power[.cpu] == .unavailable(reason: "Collecting first sample"))
-        let live = await sampler.sample(at: start.addingTimeInterval(6))
+        #expect(await sampler.sample(at: start.addingTimeInterval(6)).power[.cpu] == .unavailable(reason: "Collecting first sample"))
+        let live = await sampler.sample(at: start.addingTimeInterval(8))
         #expect(live.power[.cpu] == .value(2))
     }
 

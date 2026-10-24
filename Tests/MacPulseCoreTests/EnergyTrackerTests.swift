@@ -21,8 +21,10 @@ struct EnergyTrackerTests {
         #expect(power[.gpu] == .unavailable(reason: "Collecting first sample"))
     }
 
+    /// The first change after a baseline only confirms the counter is live; the second gives watts.
     @Test func convertsEnergyDeltaToWattsOverTheInterval() {
         var tracker = EnergyTracker()
+        _ = tracker.update(counters(cpu: -1, gpu: -1, ane: 0, dram: 0), at: start.addingTimeInterval(-4))
         _ = tracker.update(counters(cpu: 0, gpu: 0, ane: 0, dram: 0), at: start)
         let power = tracker.update(counters(cpu: 20_000_000_000, gpu: 700_000_000, ane: 0, dram: 3_200_000_000),
                                    at: start.addingTimeInterval(2))
@@ -56,6 +58,7 @@ struct EnergyTrackerTests {
 
     @Test func flatCounterAfterJumpDoesNotRevivePreLiveReading() {
         var tracker = EnergyTracker(staleAfter: 10)
+        _ = tracker.update(counters(cpu: -1), at: start.addingTimeInterval(-2))
         _ = tracker.update(counters(cpu: 0), at: start)
         let live = tracker.update(counters(cpu: 10_000_000_000), at: start.addingTimeInterval(2))
         #expect(live[.cpu] == .value(5))
@@ -76,6 +79,7 @@ struct EnergyTrackerTests {
 
     @Test func keepsLastReadingWhileCounterIsSlowerThanSampling() {
         var tracker = EnergyTracker(staleAfter: 10)
+        _ = tracker.update(counters(cpu: -1), at: start.addingTimeInterval(-2))
         _ = tracker.update(counters(cpu: 0), at: start)
         _ = tracker.update(counters(cpu: 6_000_000_000), at: start.addingTimeInterval(2))
         let unchanged = tracker.update(counters(cpu: 6_000_000_000), at: start.addingTimeInterval(4))
@@ -98,6 +102,21 @@ struct EnergyTrackerTests {
         let power = tracker.update(counters(cpu: 0, gpu: nil), at: start)
         #expect(power[.gpu] == .unavailable(reason: "Not reported by this Mac"))
         #expect(power.total == nil)
+    }
+
+    /// Seen on macOS 27: the System page opened while IOReport was frozen, then powermetrics woke the counters,
+    /// which caught up in one jump. 2 s after the baseline that read 482 W of CPU and 59 W of memory.
+    @Test func firstChangeAfterBaselineIsNotTrusted() {
+        var tracker = EnergyTracker(staleAfter: 10)
+        _ = tracker.update(counters(cpu: 1_000, dram: 1_000), at: start)
+        let jump = tracker.update(counters(cpu: 1_000 + 965_400_000_000, dram: 1_000 + 117_800_000_000), at: start.addingTimeInterval(2))
+        #expect(jump[.cpu] == .unavailable(reason: "Collecting first sample"))
+        #expect(jump[.memory] == .unavailable(reason: "Collecting first sample"))
+        #expect(jump.total == nil)
+        let live = tracker.update(counters(cpu: 1_000 + 965_400_000_000 + 4_000_000_000, dram: 1_000 + 117_800_000_000 + 600_000_000),
+                                  at: start.addingTimeInterval(4))
+        #expect(live[.cpu] == .value(2))
+        #expect(live[.memory] == .value(0.3))
     }
 
     @Test func counterResetIsReportedAndRebased() {
