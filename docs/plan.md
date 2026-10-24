@@ -13,9 +13,10 @@ See [feasibility.md](feasibility.md) for the data sources behind each metric.
 | History | In memory only: 1 h at the sampling rate + 24 h at 1-minute averages. Nothing written to disk |
 | Menu bar | One combined item. Default: CPU per-core P/E bars + memory pie, no numbers beside them. Optional: CPU number or graph, memory number, extras (temperature, fans, chip power) |
 | Clicks | Left-click opens the popover. Right-click shows a small menu: Dashboard, Settings, Quit |
-| Alerts (v1, all off by default) | High CPU temperature (95 °C for 30 s), thermal state Serious/Critical, memory pressure Warning/Critical, total CPU > 90 % for 2 min (names top process) |
+| Alerts (v1, all off by default) | High chip temperature (chip average 70 °C for 30 s, the owner's "machine gets stuck" point), thermal state Serious/Critical, memory pressure Warning/Critical, total CPU > 90 % for 2 min (names top process) |
 | Design process | HTML mockup approved before each new UI surface. Dashboard and Settings mockups (D1) happen before M5 |
 | Defaults | Refresh 2 s (options 1 / 2 / 5 s), °C, follow system appearance |
+| Temperature | Popover leads with **Chip** = average of all plausible die sensors (`Tp*`/`Te*`/`Tg*`), always available; hottest shown underneath. Normal < 60 °C, orange 60–70 °C, red ≥ 70 °C. "Show sensors" expands every reading. Future fan control: full speed from 60 °C, only ever raising the minimum, macOS thermal state overrides |
 
 ## Stack
 
@@ -107,12 +108,16 @@ Key contracts:
 - [ ] `Provenance` type: deferred to the M5 diagnostics table, its first real consumer (popover uses a tooltip naming IOReport)
 
 ### M3 — Temperatures & fans (read-only SMC)
-- [ ] `SMCClient` read-only (open/close, key info, read bytes); no write method exists
-- [ ] Value decoders (`flt `, `ui8 `, `ui16`, `sp78`, `fpe2`) + tests
-- [ ] Key discovery (`Tp*` CPU, `Tg*` GPU, plausibility filter) + tests on recorded fixtures
-- [ ] `SMCSensorCollector`: CPU/GPU max+avg, fan actual/min/max/target/mode
-- [ ] HID temperature fallback (used only when SMC is unavailable; labelled)
-- [ ] Temperatures & Fans section; optional temp/RPM in menu bar
+- [x] `SMCConnection` read-only (explicit 80-byte request with offsets verified by `offsetof`; checks the SMC `result` byte); no write method exists
+- [x] Value decoders (`flt ` little-endian; `ui8/16/32`, `sp78`, `fpe2` big-endian) + tests with real bytes
+- [x] Key discovery (`Tp*` CPU, `Tg*` GPU, case-sensitive, name filter before key info) + per-sample 20–110 °C filter + tests on fixtures from real bytes
+- [x] `SensorCatalog.read`: CPU/GPU max+avg, fan actual/min/max (mode and target left out: meanings unclear). Live test asserts this Mac's fan limits
+- [x] SMC failure shows "—" with the reason and retries on the next popover open (tested)
+- [x] ~~HID temperature fallback~~ dropped: HID sensors don't track CPU load (see feasibility)
+- [x] Temperature & fans section (sampled only while the popover is open; CPU shows "—" while the performance cores are idle). Fans are "Fan 1/2": no `F0ID` key says which is left or right
+- [x] Chip tile showing the average (owner's choice; first built as hottest sensor), hottest underneath (owner chose it over a P-core-only CPU tile), threshold colours, expandable sensor list; `Te*` added as "other die sensors" (used for the hotspot, never labelled CPU)
+- [ ] Check the expanded sensor list by hand (the popover isn't reachable by accessibility scripting)
+- [ ] Optional temp/RPM in menu bar: M5, which must also turn on sensor sampling while the popover is closed (`includeSensors`)
 
 ### M4 — Processes
 - [ ] `ProcessCollector` (libproc, CPU% via time deltas keyed by pid+start time, RSS/phys footprint) + tests

@@ -1,4 +1,4 @@
-# Handoff — 2026-10-24 (end of M2)
+# Handoff — 2026-10-24 (end of M3)
 
 ## State
 
@@ -32,6 +32,13 @@ IOReport "Energy Model": only `GPU Energy` (nJ) still advances. `CPU Energy`, cl
 - The session's permission classifier blocked installing `/etc/sudoers.d/macpulse`; the user installs it from Terminal (command in `docs/admin-power.md`).
 - After it's installed: open the popover, confirm live CPU power with the powermetrics tooltip, and measure overhead while the popover is open (expected 1–3 % of a core).
 - `proc_pid_rusage` `ri_energy_nj` still advances unprivileged on 27; use it for M4's energy column.
+
+## M3 (uncommitted at time of writing)
+
+- Read-only SMC client, decoders, sensor catalog, Temperature & fans section. 71 tests, including a live test of this Mac's fan limits.
+- CPU temperature (`Tp*`) is only valid while the performance cores are busy. Owner chose a **Chip** tile = average of plausible sensors across `Tp*`/`Te*`/`Tg*` (first built as hottest, then switched to average), hottest in the detail line (about 45 °C idle, matching what iStat showed them), with "P-cores idle" or the P-core max in the detail line. Thresholds from the owner: orange at 60 °C (fans should be flat out), red at 70 °C (machine stalls); alert at 70 °C for 30 s.
+- "Show sensors" expands every plausible reading by group; verified to build and test, not yet clicked open (popover isn't scriptable).
+- Excluded on evidence: `Te*` (no proven mapping), `Tf*` (stuck at 88.2 °C), HID (doesn't track load).
 
 ## Next steps
 

@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let machine = MachineInfo.current()
         let store = MetricsStore(machine: machine, sampler: Sampler(
             reader: DarwinSystemReader(), energyReader: IOReportEnergyReader(),
-            privilegedPower: PowermetricsMonitor(), coreKinds: machine.coreKinds
+            privilegedPower: PowermetricsMonitor(), openSMC: { try SMCConnection() }, coreKinds: machine.coreKinds
         ))
         statusItem = StatusItemController(store: store)
         store.start()

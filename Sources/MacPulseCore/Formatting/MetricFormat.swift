@@ -26,6 +26,21 @@ public enum MetricFormat {
         return String(format: value < 1 ? "%.2f W" : "%.1f W", value)
     }
 
+    public static func celsius(_ celsius: Double) -> String {
+        "\(Int(celsius.rounded()))°"
+    }
+
+    /// Whole RPM with a comma thousands separator, independent of locale.
+    public static func rpm(_ rpm: Double) -> String {
+        let digits = String(Int(max(0, rpm).rounded()))
+        var grouped = ""
+        for (offset, digit) in digits.enumerated() {
+            if offset > 0, (digits.count - offset) % 3 == 0 { grouped.append(",") }
+            grouped.append(digit)
+        }
+        return grouped + " rpm"
+    }
+
     public static func loadAverage(_ load: LoadAverage) -> String {
         String(format: "%.2f · %.2f · %.2f", load.one, load.five, load.fifteen)
     }
