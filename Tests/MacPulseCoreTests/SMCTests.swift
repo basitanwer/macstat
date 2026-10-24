@@ -145,14 +145,14 @@ struct SensorCatalogTests {
         #expect(fans.map(\.maximumRPM) == [5349, 5777])
     }
 
-    @Test func chipAveragesPlausibleSensorsAcrossGroups() throws {
+    @Test func chipAveragesOnlySteadyGroups() throws {
         let smc = FakeSMC.m2Pro()
         let readings = try SensorCatalog.discover(smc).read(smc)
-        // Tp0D 56, Te05 43, Tg0f 40.31; Tp01 (6.7) and the TPD/Tf families are excluded.
+        // Te05 43 and Tg0f 40.31 only: performance-core, TPD and Tf sensors are excluded from the chip number.
         let chip = try #require(readings.chip.value)
-        #expect(chip.sensorCount == 3)
-        #expect(chip.maximum == 56)
-        #expect(abs(chip.average - (56 + 43 + 40.31) / 3) < 0.01)
+        #expect(chip.sensorCount == 2)
+        #expect(chip.maximum == 43)
+        #expect(abs(chip.average - (43 + 40.31) / 2) < 0.01)
         #expect(readings.groups.map(\.group) == [.performanceCores, .otherDie, .gpu])
         #expect(readings.groups.first?.values == [SensorValue(key: "Tp0D", celsius: 56)])
     }
@@ -217,7 +217,7 @@ struct SamplerSensorTests {
         smc.failing = false
         // Still failed until sensors are hidden and shown again (the next popover open).
         #expect(await sampler.sample().sensors.cpu.value == nil)
-        _ = await sampler.sample(includePower: false, includeSensors: false)
+        _ = await sampler.sample(detail: [])
         #expect(await sampler.sample().sensors.cpu.value?.maximum == 56)
     }
 
@@ -225,7 +225,7 @@ struct SamplerSensorTests {
         let smc = FakeSMC.m2Pro()
         smc.failing = true
         let sampler = Sampler(reader: Reader(), energyReader: nil, openSMC: { smc }, coreKinds: [])
-        let hidden = await sampler.sample(includeSensors: false)
+        let hidden = await sampler.sample(detail: [])
         #expect(hidden.sensors.cpu == .unavailable(reason: "Collecting first sample"))
     }
 }

@@ -41,6 +41,16 @@ public enum MetricFormat {
         return grouped + " rpm"
     }
 
+    /// Process CPU with one decimal, where 100% is one core (Activity Monitor's convention).
+    public static func processCPU(_ fraction: Double) -> String {
+        String(format: "%.1f%%", max(0, fraction) * 100)
+    }
+
+    /// Megabytes below 1 GB, otherwise gigabytes (binary units, as in Activity Monitor).
+    public static func bytes(_ bytes: UInt64) -> String {
+        bytes < 1_073_741_824 ? String(format: "%.0f MB", Double(bytes) / 1_048_576) : gigabytes(bytes)
+    }
+
     public static func loadAverage(_ load: LoadAverage) -> String {
         String(format: "%.2f · %.2f · %.2f", load.one, load.five, load.fifteen)
     }

@@ -56,7 +56,10 @@ final class StatusItemController: NSObject {
             store.detailVisible = true
             popover.contentViewController = makePopoverContent()
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+            // Since macOS 14 activation is only a request and is often declined for a menu bar app, so also
+            // make the popover's own panel key: that's what lets Escape close it.
             NSApp.activate()
+            popover.contentViewController?.view.window?.makeKey()
         }
     }
 

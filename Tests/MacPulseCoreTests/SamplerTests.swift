@@ -97,7 +97,7 @@ struct SamplerTests {
         let sampler = Sampler(reader: FakeReader(tickSamples: [idle, half, half, half]), energyReader: energy, coreKinds: [])
         let start = Date(timeIntervalSinceReferenceDate: 0)
         await sampler.prime(at: start)
-        let hidden = await sampler.sample(at: start.addingTimeInterval(2), includePower: false)
+        let hidden = await sampler.sample(at: start.addingTimeInterval(2), detail: [])
         #expect(hidden.power[.cpu] == .unavailable(reason: "Collecting first sample"))
         let resumed = await sampler.sample(at: start.addingTimeInterval(4))
         #expect(resumed.power[.cpu] == .unavailable(reason: "Collecting first sample"))
@@ -116,7 +116,7 @@ struct SamplerTests {
         #expect(shown.power[.cpu] == .value(3))
         #expect(shown.power.sources[.cpu] == .powermetrics)
         #expect(shown.power[.gpu].unavailableReason?.contains("IOReport") == true)
-        _ = await sampler.sample(includePower: false)
+        _ = await sampler.sample(detail: [])
         #expect(!privileged.running)
     }
 
@@ -131,8 +131,8 @@ struct SamplerTests {
         let store = MetricsStore(machine: MachineInfo(chipName: nil, physicalMemory: nil, coreKinds: []),
                                  sampler: Sampler(reader: FakeReader(tickSamples: []), energyReader: nil, coreKinds: []))
         let load = CPULoad(user: 0.2, system: 0.1, perCore: [], performance: nil, efficiency: nil)
-        store.apply(SystemSnapshot(date: .now, cpu: .value(load), memory: .unavailable(reason: "x"), thermal: .nominal, power: .unavailable("x"), sensors: .unavailable("x"), loadAverage: nil, uptime: nil))
-        store.apply(SystemSnapshot(date: .now, cpu: .unavailable(reason: "x"), memory: .unavailable(reason: "x"), thermal: .nominal, power: .unavailable("x"), sensors: .unavailable("x"), loadAverage: nil, uptime: nil))
+        store.apply(SystemSnapshot(date: .now, cpu: .value(load), memory: .unavailable(reason: "x"), thermal: .nominal, power: .unavailable("x"), sensors: .unavailable("x"), processes: .unavailable(reason: "x"), loadAverage: nil, uptime: nil))
+        store.apply(SystemSnapshot(date: .now, cpu: .unavailable(reason: "x"), memory: .unavailable(reason: "x"), thermal: .nominal, power: .unavailable("x"), sensors: .unavailable("x"), processes: .unavailable(reason: "x"), loadAverage: nil, uptime: nil))
         #expect(store.cpuHistory.elements.count == 1)
         #expect(abs((store.cpuHistory.last ?? 0) - 0.3) < 1e-9)
     }

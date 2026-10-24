@@ -1,4 +1,4 @@
-# Handoff — 2026-10-24 (end of M3)
+# Handoff — 2026-10-24 (end of M4)
 
 ## State
 
@@ -36,9 +36,15 @@ IOReport "Energy Model": only `GPU Energy` (nJ) still advances. `CPU Energy`, cl
 ## M3 (uncommitted at time of writing)
 
 - Read-only SMC client, decoders, sensor catalog, Temperature & fans section. 71 tests, including a live test of this Mac's fan limits.
-- CPU temperature (`Tp*`) is only valid while the performance cores are busy. Owner chose a **Chip** tile = average of plausible sensors across `Tp*`/`Te*`/`Tg*` (first built as hottest, then switched to average), hottest in the detail line (about 45 °C idle, matching what iStat showed them), with "P-cores idle" or the P-core max in the detail line. Thresholds from the owner: orange at 60 °C (fans should be flat out), red at 70 °C (machine stalls); alert at 70 °C for 30 s.
+- CPU temperature (`Tp*`) is only valid while the performance cores are busy. Owner chose a **Chip** tile = average of the always-reporting `Te*`/`Tg*` sensors (first built as hottest, then all-sensor average; switched because waking P-cores made it jump), P-core avg/max in the detail line. These sensors read ~55–58 °C in a heavy build vs P-cores 63–84 °C, so the 70 °C alert may need the P-core average (decide in M5) (about 45 °C idle, matching what iStat showed them), with "P-cores idle" or the P-core max in the detail line. Thresholds from the owner: orange at 60 °C (fans should be flat out), red at 70 °C (machine stalls); alert at 70 °C for 30 s.
 - "Show sensors" expands every plausible reading by group; verified to build and test, not yet clicked open (popover isn't scriptable).
 - Excluded on evidence: `Te*` (no proven mapping), `Tf*` (stuck at 88.2 °C), HID (doesn't track load).
+
+## M4 (uncommitted at time of writing)
+
+- Top processes: CPU / Memory / Power tabs, 86 tests. CPU times are Mach ticks (live test vs `getrusage`). Names: kernel process name, path only to undo 15–16 char truncation (versioned installs like `versions/2.1.310` otherwise show as a number).
+- Popover open costs ~2.4 % CPU (MacPulse) + 1.9 % (powermetrics). Closed cost unchanged (0.48 %).
+- When testing popover behaviour, ask the user not to use the mouse: any click closes the transient popover and invalidates measurements.
 
 ## Next steps
 

@@ -22,6 +22,8 @@ struct PopoverView: View {
             Divider()
             SensorsSection(sensors: store.snapshot?.sensors ?? .unavailable(Self.collecting))
             Divider()
+            ProcessesSection(processes: store.snapshot?.processes ?? .unavailable(reason: Self.collecting))
+            Divider()
             PopoverFooter(onQuit: onQuit)
         }
         .frame(width: 340)

@@ -41,9 +41,9 @@ private struct ChipTile: View {
                 title: "Chip",
                 value: Text(MetricFormat.celsius(summary.average)).foregroundStyle(TemperatureLevel(celsius: summary.average).color)
                     + Text(" avg").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary),
-                detail: "hottest \(MetricFormat.celsius(summary.maximum)) · \(performanceCoresNote)"
+                detail: performanceCoresNote
             )
-            .help("Average of the chip's reporting die sensors (performance cores, GPU and other die sensors). Orange from 60 °C, red from 70 °C.")
+            .help("Average of the GPU and other die sensors, which report all the time. Performance-core sensors are shown underneath. Orange from 60 °C, red from 70 °C.")
         case .unavailable(let reason):
             Tile(title: "Chip", value: Text("—").foregroundStyle(.tertiary), detail: nil).help(reason)
         }
@@ -52,7 +52,7 @@ private struct ChipTile: View {
     private var performanceCoresNote: String {
         switch performanceCores {
         case .value(let summary):
-            "P-cores \(MetricFormat.celsius(summary.average))"
+            "P-cores avg \(MetricFormat.celsius(summary.average)) · max \(MetricFormat.celsius(summary.maximum))"
         case .unavailable(let reason):
             reason == SensorReadings.performanceCoresIdleReason ? "P-cores idle" : "P-cores —"
         }

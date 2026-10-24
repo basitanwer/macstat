@@ -16,7 +16,7 @@ See [feasibility.md](feasibility.md) for the data sources behind each metric.
 | Alerts (v1, all off by default) | High chip temperature (chip average 70 °C for 30 s, the owner's "machine gets stuck" point), thermal state Serious/Critical, memory pressure Warning/Critical, total CPU > 90 % for 2 min (names top process) |
 | Design process | HTML mockup approved before each new UI surface. Dashboard and Settings mockups (D1) happen before M5 |
 | Defaults | Refresh 2 s (options 1 / 2 / 5 s), °C, follow system appearance |
-| Temperature | Popover leads with **Chip** = average of all plausible die sensors (`Tp*`/`Te*`/`Tg*`), always available; hottest shown underneath. Normal < 60 °C, orange 60–70 °C, red ≥ 70 °C. "Show sensors" expands every reading. Future fan control: full speed from 60 °C, only ever raising the minimum, macOS thermal state overrides |
+| Temperature | Popover leads with **Chip** = average of the always-reporting GPU and other-die sensors (`Tg*`/`Te*`), so it doesn't jump when the performance cores wake; P-core avg/max shown underneath. Alert source (chip vs sustained P-core average) to settle in M5 Normal < 60 °C, orange 60–70 °C, red ≥ 70 °C. "Show sensors" expands every reading. Future fan control: full speed from 60 °C, only ever raising the minimum, macOS thermal state overrides |
 
 ## Stack
 
@@ -120,9 +120,12 @@ Key contracts:
 - [ ] Optional temp/RPM in menu bar: M5, which must also turn on sensor sampling while the popover is closed (`includeSensors`)
 
 ### M4 — Processes
-- [ ] `ProcessCollector` (libproc, CPU% via time deltas keyed by pid+start time, RSS/phys footprint) + tests
-- [ ] Verify `ri_energy_nj` behaviour; include or omit the energy column
-- [ ] Top processes section (CPU / Memory toggle), "N system processes hidden" note
+- [x] `DarwinProcessReader` + `ProcessTracker` (libproc; CPU from Mach-tick deltas keyed by pid + start time; physical footprint; per-process power) + tests, live check against `getrusage`
+- [x] Verified `ri_energy_nj` advances every second for other processes → Power tab (not in the original mockup)
+- [x] Top processes section (CPU / Memory / Power), app names and icons for apps, "N system processes not shown" note. Root-owned WindowServer and kernel_task never appear
+- [x] `SampleDetail` option set replaces per-reading flags; processes sampled only while the popover is open
+- [x] Escape closes the popover (verified by the user with a real click; scripted accessibility clicks can't activate the app, so they can't test this)
+- [x] Popover-open cost measured: MacPulse 2.4 % + powermetrics 1.9 % of a core, 33 MB footprint. powermetrics is restarted if it exits (10 s back-off) and stops when the popover closes
 
 ### D1 — Dashboard & Settings design (before M5)
 - [ ] HTML mockup of the Dashboard window (1 h / 24 h charts, diagnostics table)

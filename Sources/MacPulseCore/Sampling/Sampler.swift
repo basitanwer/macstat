@@ -12,15 +12,21 @@ public actor Sampler {
     private let coreKinds: [CoreKind]
     private var previousTicks: [CoreTicks]?
     private var energy = EnergyTracker()
+    private let processReader: (any ProcessReading)?
+    private var processes = ProcessTracker()
+    /// Names of ranked processes, keyed by pid and start time so a reused pid gets a fresh lookup.
+    private var processNames: [ProcessTracker.Key: String] = [:]
 
     /// `energyReader` is `nil` when IOReport could not be loaded; power is then reported as unavailable.
     /// `privilegedPower` supplies live values where macOS hides them from unprivileged apps (CPU on macOS 27).
     public init(
         reader: any SystemReading, energyReader: (any EnergyReading)?,
         privilegedPower: (any PrivilegedPowerSource)? = nil,
-        openSMC: (@Sendable () throws -> any SMCReading)? = nil, coreKinds: [CoreKind]
+        openSMC: (@Sendable () throws -> any SMCReading)? = nil,
+        processReader: (any ProcessReading)? = nil, coreKinds: [CoreKind]
     ) {
         self.openSMC = openSMC
+        self.processReader = processReader
         self.reader = reader
         self.energyReader = energyReader
         self.privilegedPower = privilegedPower
@@ -33,23 +39,28 @@ public actor Sampler {
         _ = sampleEnergyCounters(at: date)
     }
 
-    /// `includePower` and `includeSensors` are false while nothing needs those readings, which saves the work.
-    /// Skipping power also drops the energy baseline, so a resumed reading starts fresh instead of spanning the gap.
-    public func sample(at date: Date = .now, includePower: Bool = true, includeSensors: Bool = true) -> SystemSnapshot {
-        if !includePower {
+    /// `detail` lists the costlier readings something on screen needs; the rest are skipped.
+    /// Skipping a delta-based reading drops its baseline, so a resumed reading starts fresh instead of spanning the gap.
+    public func sample(at date: Date = .now, detail: SampleDetail = .all) -> SystemSnapshot {
+        if !detail.contains(.power) {
             energy = EnergyTracker()
             privilegedPower?.stop()
         }
-        if !includeSensors {
+        if !detail.contains(.sensors) {
             smcFailure = nil
+        }
+        if !detail.contains(.processes) {
+            processes = ProcessTracker()
+            processNames = [:]
         }
         return SystemSnapshot(
             date: date,
             cpu: sampleCPU(),
             memory: sampleMemory(),
             thermal: reader.thermalLevel(),
-            power: includePower ? samplePower(at: date) : .unavailable("Collecting first sample"),
-            sensors: includeSensors ? sampleSensors() : .unavailable("Collecting first sample"),
+            power: detail.contains(.power) ? samplePower(at: date) : .unavailable("Collecting first sample"),
+            sensors: detail.contains(.sensors) ? sampleSensors() : .unavailable("Collecting first sample"),
+            processes: detail.contains(.processes) ? sampleProcesses(at: date) : .unavailable(reason: "Collecting first sample"),
             loadAverage: reader.loadAverage(),
             uptime: reader.uptime(now: date)
         )
@@ -98,6 +109,34 @@ public actor Sampler {
             smcFailure = reason
             return .unavailable(reason)
         }
+    }
+
+    private func sampleProcesses(at date: Date) -> Reading<ProcessList> {
+        guard let processReader else { return .unavailable(reason: "Process information isn't available") }
+        guard let rankings = processes.update(processReader.scan(), at: date) else {
+            return .unavailable(reason: "Collecting first sample")
+        }
+        // Look names up only for the handful of ranked processes, once each, and remember them.
+        let ranked = rankings.byCPU + rankings.byMemory + rankings.byPower
+        let shown = Set(ranked.map { ProcessTracker.Key(pid: $0.pid, startTime: $0.startTime) })
+        for key in shown where processNames[key] == nil {
+            processNames[key] = processReader.name(of: key.pid)
+        }
+        if processNames.count > 200 {
+            processNames = processNames.filter { shown.contains($0.key) }
+        }
+
+        func usage(_ ranked: [ProcessTracker.Ranked]) -> [ProcessUsage] {
+            ranked.compactMap { process in
+                // A process that exited before its name could be read is dropped rather than shown unnamed.
+                guard let name = processNames[ProcessTracker.Key(pid: process.pid, startTime: process.startTime)] else { return nil }
+                return ProcessUsage(pid: process.pid, name: name, cpu: process.cpu, memoryBytes: process.memoryBytes, watts: process.watts)
+            }
+        }
+        return .value(ProcessList(
+            byCPU: usage(rankings.byCPU), byMemory: usage(rankings.byMemory), byPower: usage(rankings.byPower),
+            hiddenCount: rankings.hiddenCount
+        ))
     }
 
     private func sampleEnergyCounters(at date: Date) -> ChipPower {

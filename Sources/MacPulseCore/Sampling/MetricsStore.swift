@@ -10,13 +10,13 @@ public final class MetricsStore {
     public let machine: MachineInfo
     public var interval: Duration
 
-    /// True while the popover (or another detail view) is on screen. Power and sensors are sampled only then.
+    /// True while the popover (or another detail view) is on screen. Power, sensors and processes are sampled only then.
     @ObservationIgnored public var detailVisible = false {
         didSet {
             guard detailVisible, !oldValue else { return }
             // Start the power baseline now rather than at the next tick.
             Task { [sampler] in
-                let snapshot = await sampler.sample(includePower: true, includeSensors: true)
+                let snapshot = await sampler.sample(detail: .all)
                 self.apply(snapshot)
             }
         }
@@ -39,8 +39,8 @@ public final class MetricsStore {
             // A short first interval so the menu bar fills in quickly after launch.
             try? await Task.sleep(for: .milliseconds(500))
             while !Task.isCancelled {
-                guard let detail = self?.detailVisible else { return }
-                let snapshot = await sampler.sample(includePower: detail, includeSensors: detail)
+                guard let visible = self?.detailVisible else { return }
+                let snapshot = await sampler.sample(detail: visible ? .all : [])
                 guard let self else { return }
                 self.apply(snapshot)
                 let interval = self.interval

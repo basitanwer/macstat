@@ -68,8 +68,12 @@ struct SensorCatalog: Sendable {
         )
     }
 
+    /// Groups that report at idle as well as under load, so their average is steady.
+    static let chipGroups: [SensorGroup] = [.otherDie, .gpu]
+
     private func chip(_ groups: [SensorGroupReading]) -> Reading<TemperatureSummary> {
-        let summary = TemperatureSummary.summarising(groups.flatMap { $0.values.map(\.celsius) })
+        let steady = groups.filter { Self.chipGroups.contains($0.group) }
+        let summary = TemperatureSummary.summarising(steady.flatMap { $0.values.map(\.celsius) })
         return summary.map(Reading.value) ?? .unavailable(reason: "No chip temperature sensors are reporting plausible values")
     }
 

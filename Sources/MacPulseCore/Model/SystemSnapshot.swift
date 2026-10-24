@@ -7,13 +7,14 @@ public struct SystemSnapshot: Sendable, Equatable {
     public var thermal: ThermalLevel
     public var power: ChipPower
     public var sensors: SensorReadings
+    public var processes: Reading<ProcessList>
     public var loadAverage: LoadAverage?
     public var uptime: TimeInterval?
 
     public init(
         date: Date, cpu: Reading<CPULoad>, memory: Reading<MemoryUsage>,
         thermal: ThermalLevel, power: ChipPower,
-        sensors: SensorReadings, loadAverage: LoadAverage?, uptime: TimeInterval?
+        sensors: SensorReadings, processes: Reading<ProcessList>, loadAverage: LoadAverage?, uptime: TimeInterval?
     ) {
         self.date = date
         self.cpu = cpu
@@ -21,6 +22,7 @@ public struct SystemSnapshot: Sendable, Equatable {
         self.thermal = thermal
         self.power = power
         self.sensors = sensors
+        self.processes = processes
         self.loadAverage = loadAverage
         self.uptime = uptime
     }

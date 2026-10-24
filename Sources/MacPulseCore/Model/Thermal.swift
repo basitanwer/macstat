@@ -95,7 +95,8 @@ public struct Fan: Sendable, Equatable {
 }
 
 public struct SensorReadings: Sendable, Equatable {
-    /// All plausible die sensors across every group. Always has a value while any group reports.
+    /// The always-reporting die sensors (GPU and other die). Performance-core sensors are left out so the
+    /// number doesn't jump when those cores wake and their warmer sensors start reporting.
     public var chip: Reading<TemperatureSummary>
     /// Performance-core sensors only.
     public var cpu: Reading<TemperatureSummary>

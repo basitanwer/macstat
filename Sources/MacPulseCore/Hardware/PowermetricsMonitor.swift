@@ -23,29 +23,45 @@ public final class PowermetricsMonitor: PrivilegedPowerSource {
     static let maxAge: TimeInterval = 3
     static let validElapsed: ClosedRange<TimeInterval> = 0.5...2
 
+    /// Minimum time between launches, so a child that keeps exiting isn't respawned in a tight loop.
+    static let relaunchDelay: TimeInterval = 10
+
     private struct State {
         var process: Process?
         var buffer = Data()
         var latest: (sample: PowermetricsSample, receivedAt: Date)?
         var wanted = false
+        var launching = false
+        var lastLaunch: Date?
+        /// The sudo rule was missing when last checked; not rechecked until `stop()` (popover closed).
+        var unauthorized = false
     }
 
     private let state = OSAllocatedUnfairLock(uncheckedState: State())
 
     public init() {}
 
+    /// Called on every sample while power is shown; also restarts `powermetrics` if it exited (e.g. after sleep).
     public func start() {
-        let alreadyWanted = state.withLockUnchecked { state in
-            defer { state.wanted = true }
-            return state.wanted
+        let now = Date()
+        let shouldLaunch = state.withLockUnchecked { state in
+            state.wanted = true
+            guard state.process == nil, !state.launching, !state.unauthorized else { return false }
+            if let last = state.lastLaunch, now.timeIntervalSince(last) < Self.relaunchDelay { return false }
+            state.launching = true
+            state.lastLaunch = now
+            return true
         }
-        guard !alreadyWanted else { return }
+        guard shouldLaunch else { return }
         Task.detached(priority: .utility) { [self] in
-            guard Self.isAuthorized() else {
-                state.withLockUnchecked { $0.wanted = false }
-                return
+            let authorized = Self.isAuthorized()
+            if authorized {
+                launch()
             }
-            launch()
+            state.withLockUnchecked { state in
+                state.launching = false
+                state.unauthorized = !authorized
+            }
         }
     }
 
@@ -54,6 +70,8 @@ public final class PowermetricsMonitor: PrivilegedPowerSource {
             state.wanted = false
             state.latest = nil
             state.buffer = Data()
+            state.lastLaunch = nil
+            state.unauthorized = false
             defer { state.process = nil }
             return state.process
         }
@@ -104,7 +122,10 @@ public final class PowermetricsMonitor: PrivilegedPowerSource {
         }
         process.terminationHandler = { [weak self] ended in
             self?.state.withLockUnchecked { state in
-                if state.process === ended { state.process = nil }
+                if state.process === ended {
+                    state.process = nil
+                    state.buffer = Data()
+                }
             }
         }
 
