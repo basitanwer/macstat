@@ -1,0 +1,131 @@
+# MacPulse — Implementation Plan
+
+See [feasibility.md](feasibility.md) for the data sources behind each metric.
+
+## Product decisions (locked 2026-10-24)
+
+| Topic | Decision |
+|---|---|
+| Scope | No whole-system power or battery (covered by `../aldente-free`) |
+| Hardware | Apple Silicon only. M2 Pro fully verified; other M-series chips work through runtime discovery and show "—" for anything not found. No Intel |
+| Distribution | Local ad-hoc signed build. No Developer ID or notarization for now |
+| History | In memory only: 1 h at the sampling rate + 24 h at 1-minute averages. Nothing written to disk |
+| Menu bar | One combined item. Default: CPU per-core P/E bars + memory pie, no numbers beside them. Optional: CPU number or graph, memory number, extras (temperature, fans, chip power) |
+| Clicks | Left-click opens the popover. Right-click shows a small menu: Dashboard, Settings, Quit |
+| Alerts (v1, all off by default) | High CPU temperature (95 °C for 30 s), thermal state Serious/Critical, memory pressure Warning/Critical, total CPU > 90 % for 2 min (names top process) |
+| Design process | HTML mockup approved before each new UI surface. Dashboard and Settings mockups (D1) happen before M5 |
+| Defaults | Refresh 2 s (options 1 / 2 / 5 s), °C, follow system appearance |
+
+## Stack
+
+- Swift 6.3 (strict concurrency), SwiftUI + AppKit, macOS 14+ deployment target (needed for `@Observable` and `SMAppService`; tested on 26.5).
+- Project generated with **XcodeGen** (`project.yml` checked in, `.xcodeproj` gitignored). No third-party packages. Charts use Swift Charts.
+- `LSUIElement` agent app (no Dock icon). Hardened Runtime on, sandbox off (see feasibility §Decisions).
+
+## Architecture
+
+```
+MacPulse.app
+├─ App/            AppDelegate, NSStatusItem controller, popover + window hosting
+├─ UI/             SwiftUI views: Popover/, Dashboard/, Settings/, Components/ (gauges, sparkline, metric row)
+├─ Core/           (framework target MacPulseCore — no UI imports, fully unit-tested)
+│  ├─ Model/       Metric snapshots, Provenance, Reading<T> (.value / .unavailable(reason))
+│  ├─ Collectors/  CPUCollector, MemoryCollector, ThermalStateCollector, IOReportPowerCollector,
+│  │               SMCSensorCollector, ProcessCollector
+│  ├─ Hardware/    SMCClient (read-only), IOReportBridge (dlopen)
+│  ├─ Sampling/    Sampler actor: schedules collectors at the configured interval, demand-driven
+│  ├─ History/     Fixed-capacity ring buffers + downsampling (1 h @ interval, 24 h @ 1 min)
+│  └─ Alerts/      Threshold rules with hysteresis → UserNotifications
+└─ Tests/          MacPulseCoreTests (calculations, ring buffer, downsampling, parsing, error paths)
+```
+
+Key contracts:
+
+- `protocol Collector: Sendable { associatedtype Output; func sample() async -> Output }`. Pure delta math (CPU ticks, energy → watts) lives in value types that take two raw samples, so it is testable without hardware.
+- `Sampler` (actor) owns collectors and publishes `SystemSnapshot` to a `@MainActor @Observable MetricsStore`. It runs one task loop, not a timer per collector.
+- **Demand-driven sampling:** with the popover closed, only menu bar metrics are sampled. Processes and secondary sensors are sampled only while visible.
+- Raw `UInt32` SMC FourCC parsing, `flt `/`ui8 `/`ui16`/`sp78` decoding are isolated, pure functions that each get unit tests.
+
+## Milestones
+
+| # | Milestone | Outcome |
+|---|---|---|
+| M0 | Scaffold | XcodeGen project, app + core + tests targets, git init, builds clean with zero warnings |
+| M1 | **Vertical slice** | Menu bar item showing live CPU % and memory; popover with CPU (P/E), memory breakdown and pressure, thermal state, 60 s sparklines |
+| M2 | Power | CPU/GPU/ANE/DRAM watts (IOReport); optional menu bar watts. Whole-system power and battery are out of scope (`../aldente-free`) |
+| M3 | Sensors | Read-only SMC client; CPU/GPU temperature (max/avg); fan RPM with min/max and an "Off" state |
+| M4 | Processes | Top 5 by CPU and memory in the popover; energy column only if verified |
+| D1 | Dashboard & Settings design | HTML mockups approved before M5 |
+| M5 | History, settings, alerts | Dashboard window with 1 h / 24 h charts; settings (login item via `SMAppService.mainApp`, menu bar metrics, units °C/°F, refresh 1/2/5 s, appearance); the four v1 alerts |
+| M6 | Hardening | Overhead measurement, degradation tests (sensor missing), README with build steps + validated limitations |
+| Later | Fan control | Separate design doc + privileged helper; opt-in only |
+
+## Design notes
+
+- Popover ~340 pt wide, sections: header (thermal badge + uptime), CPU, Memory, Power, Temperatures & Fans, Top Processes, footer (Dashboard / Settings / Quit).
+- Monospaced digits (`.monospacedDigit()`), SF Symbols, semantic colours that adapt to light and dark; colour signals state only (green/yellow/red by threshold), not decoration.
+- Menu bar: one template-rendered image, default **per-core P/E bars + memory pie** (see `docs/design/menubar-mockup.html`). Core types come from the IODeviceTree `cpus` nodes (`cluster-type` E/P): on M2 Pro CPUs 0–3 are E, 4–11 are P.
+- Unavailable readings render as "—" with a tooltip explaining why, never as 0.
+
+## Task list
+
+### D0 — Menu bar & popover design (first)
+- [x] HTML mockup of the menu bar item and popover (light + dark, menu bar variants) — `docs/design/menubar-mockup.html`
+- [x] Menu bar CPU style: per-core bar graph, P-cores and E-cores as separate groups (plus Number, Graph)
+- [x] Menu bar memory style: pie (plus Number)
+- [x] Review with user, lock layout, sections, and default menu bar metrics before M1 UI work
+
+### M0 — Scaffold
+- [x] `git init`, `.gitignore`, `project.yml` (app, MacPulseCore static framework, tests), Info.plist (`LSUIElement`)
+- [x] Verify `xcodegen generate && xcodebuild build test` passes with zero warnings (warnings are errors)
+
+### M1 — Vertical slice (CPU + memory + popover)
+- [x] Core models: `Reading<T>`, `SystemSnapshot`, `MachineInfo` (`Provenance` deferred to M2/M3, when the first undocumented source arrives)
+- [x] `CPULoadCalculator` (tick deltas → total, per-core, P/E) + tests
+- [x] CPU ticks in `DarwinSystemReader` (`host_processor_info`, correct `vm_deallocate`)
+- [x] Memory counters in `DarwinSystemReader` (`host_statistics64`, swap, pressure level) + `MemoryCalculator` tests
+- [x] Thermal state (`ProcessInfo.thermalState`, read each sample)
+- [x] `RingBuffer<T>` + tests
+- [x] `Sampler` actor + `MetricsStore` (@Observable) + tests with a fake reader. Demand-driven switch deferred to M3/M4 (everything sampled in M1 is shown in the menu bar)
+- [x] `CoreTopology` (IODeviceTree `cluster-type` per logical CPU; all `.unknown` if missing) + parsing tests, `CoreGroup` grouping
+- [x] `StatusItemController` (NSStatusItem + NSPopover, transient; popover content created only while open; right-click menu has Quit; Dashboard/Settings items added in M5)
+- [x] `MenuBarRenderer`: template image with P/E core bars + memory pie
+- [x] Popover UI: header, CPU section, memory section, sparkline component, footer
+- [x] Launch the app, inspect visually (light popover, dark menu bar), fix layout
+- [ ] Check the popover in dark mode (needs the system appearance switched)
+- [ ] Idle overhead is 0.5 % CPU (Release, 2 s, popover closed; 12 MB footprint), above the 0.3 % budget. Cost is AppKit redrawing the status item image; try a layer-backed custom view in M6
+
+### M2 — Power (component-level)
+- [ ] `IOReportBridge` (dlopen, subscription lifecycle, CF memory ownership) + `EnergyDelta` unit-normalisation tests
+- [ ] `IOReportPowerCollector` (CPU / GPU / ANE / DRAM W)
+- [ ] Power section in popover; optional watts in menu bar
+
+### M3 — Temperatures & fans (read-only SMC)
+- [ ] `SMCClient` read-only (open/close, key info, read bytes); no write method exists
+- [ ] Value decoders (`flt `, `ui8 `, `ui16`, `sp78`, `fpe2`) + tests
+- [ ] Key discovery (`Tp*` CPU, `Tg*` GPU, plausibility filter) + tests on recorded fixtures
+- [ ] `SMCSensorCollector`: CPU/GPU max+avg, fan actual/min/max/target/mode
+- [ ] HID temperature fallback (used only when SMC is unavailable; labelled)
+- [ ] Temperatures & Fans section; optional temp/RPM in menu bar
+
+### M4 — Processes
+- [ ] `ProcessCollector` (libproc, CPU% via time deltas keyed by pid+start time, RSS/phys footprint) + tests
+- [ ] Verify `ri_energy_nj` behaviour; include or omit the energy column
+- [ ] Top processes section (CPU / Memory toggle), "N system processes hidden" note
+
+### D1 — Dashboard & Settings design (before M5)
+- [ ] HTML mockup of the Dashboard window (1 h / 24 h charts, diagnostics table)
+- [ ] HTML mockup of the Settings window (menu bar styles, units, refresh, login, alerts)
+- [ ] Review with user and lock both
+
+### M5 — Dashboard, settings, alerts
+- [ ] History downsampler (1 h raw, 24 h at 1 min averages) + tests
+- [ ] Dashboard window: CPU, memory, power, temperature charts (Swift Charts), diagnostics table with raw sensor keys and provenance
+- [ ] Settings: launch at login, menu bar metrics, units, refresh interval, appearance (`@AppStorage`)
+- [ ] Alert rules with hysteresis + cooldown + tests: CPU temp, thermal state, memory pressure, sustained CPU; UserNotifications (permission requested only when the user enables an alert)
+
+### M6 — Hardening & docs
+- [ ] Measure the app's own CPU and RSS over 10 min idle; tune intervals to meet budget
+- [ ] Simulate unavailable providers (fake collectors) → UI tests/snapshots show "—"
+- [ ] README: build instructions, permissions (none), validated limitations, performance numbers
+- [ ] Final warning-free build + full test run

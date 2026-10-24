@@ -1,0 +1,61 @@
+# MacPulse — Hardware Measurement Feasibility
+
+Verified on 2026-10-24 on the target machine: **MacBook Pro 16" M2 Pro (8P + 4E cores), 32 GB, macOS 26.5.2, Xcode 26.6, Swift 6.3.**
+Every "Verified" row below was read live on this Mac by a non-root process, using throwaway C/Obj-C probes (not part of the app).
+
+**Re-check after updating to macOS 27.0.1 (same day):** SMC reads still work without root (2,360 keys, up from 2,232; 54 plausible `Tp*` CPU sensors, 10 `Tg*` GPU sensors; both fans readable). CPU/memory paths verified by the M1 build. IOReport not yet re-checked on 27; do that at the start of M2.
+
+## API classification
+
+| Tier | Meaning |
+|---|---|
+| **Public** | Documented Apple API; stable; App Store-safe |
+| **Undocumented** | Exported symbol or IOKit user client with no docs; works unprivileged today and could change in any macOS release |
+| **Privileged** | Needs root (sudo or a privileged helper) |
+| **Derived** | Calculated by MacPulse from other readings; labelled as such in the UI |
+
+## Findings by metric
+
+| Metric | Source | Tier | Verified | Confidence | Notes |
+|---|---|---|---|---|---|
+| CPU usage (total, per core, P/E split) | `host_processor_info` tick deltas | Public | Yes | High | Core cluster sizes come from `hw.perflevel0/1.logicalcpu` (8 P, 4 E) |
+| Load average, uptime | `getloadavg`, `sysctl kern.boottime` | Public | Yes | High | |
+| Memory used / wired / compressed / app / cached | `host_statistics64(HOST_VM_INFO64)` + `hw.memsize` | Public | Yes | High | We compute "used" with Activity Monitor's formula (app + wired + compressed) |
+| Memory pressure | `DispatchSource.makeMemoryPressureSource` + `kern.memorystatus_vm_pressure_level` | Public | Yes | High | Event-driven, so it adds no polling cost |
+| Swap | `sysctl vm.swapusage` | Public | Yes | High | |
+| Thermal state | `ProcessInfo.thermalState` + notification | Public | Yes | High | Coarse (nominal/fair/serious/critical); the only *official* thermal signal |
+| **CPU / GPU / ANE / DRAM power** | `libIOReport` "Energy Model" group, energy delta per interval | Undocumented (private dylib) | Yes (CPU ≈ 10.9 W, GPU ≈ 0.35 W, DRAM 1.6 W) | Medium-high | The same counters `powermetrics` reads, without root. Units vary by channel (mJ / µJ / nJ), so normalise by the `UnitLabel` |
+| **CPU temperature** | SMC keys `Tp**` (P/E-core die sensors) | Undocumented (AppleSMC user client) | Yes (50–72 °C, ~40 keys) | Medium | Apple doesn't publish key→location maps. Show **CPU (max / avg of die sensors)**, never "core N" |
+| **GPU temperature** | SMC keys `Tg**` | Undocumented | Yes (50–57 °C) | Medium | Same caveat |
+| Other temps (SSD, ambient, palm rest) | SMC `TH0*`, `TaL*`/`TaR*` | Undocumented | Yes | Low-medium | Diagnostics window only, with raw key names |
+| Alt. temperatures | `IOHIDEventSystemClient` (usage page 0xff00/5), 64 "PMU tdie/tdev" sensors | Undocumented | Yes | Medium | Values ran **~5–25 °C lower** than SMC `Tp*` in the same instant: the sensors are different. Fallback only, and **never mixed** with SMC readings |
+| **Fan RPM (actual / min / max / target / mode)** | SMC `FNum`, `F{n}Ac/Mn/Mx/Tg/Md` | Undocumented | Yes (2 fans, 1350–5349 and 1458–5777 RPM) | High | Fans were **0 RPM** at idle. Apple Silicon parks fans at low load, so the UI shows "Off" rather than an error |
+| Per-process CPU and memory | `proc_listallpids` + `proc_pidinfo(PROC_PIDTASKINFO)` / `proc_pid_rusage` | Public (libproc) | Expected | High (own processes) | Root-owned processes return EPERM without privilege. The list is labelled "your processes"; a count of hidden processes is planned |
+| Per-process energy | `proc_pid_rusage` v6 `ri_energy_nj` / `ri_billed_energy` | Public header, sparse docs | To verify in M4 | Medium | Shown only if values are non-zero and monotonic; otherwise hidden. Not equivalent to Activity Monitor's "Energy Impact" score, which is an undisclosed formula |
+| `powermetrics` | `/usr/bin/powermetrics` | Privileged | Confirmed it refuses without root | — | **Not used.** IOReport provides the same energy data without elevation |
+| **Fan control (writes)** | SMC writes `F{n}Md`, `F{n}Tg` (and `Ftst` unlock on Apple Silicon) | Privileged + undocumented | **Not attempted** | — | Needs a root helper (`SMAppService` daemon). Risk: the SMC firmware reclaims control, and a write can stick across sleep. **Out of scope for the MVP.** Investigation only (see below) |
+
+## Out of scope
+
+- **Whole-system power and battery** (charge, health, cycles, adapter, `PowerTelemetryData`): covered by the separate `../aldente-free` project, so MacPulse does not duplicate it.
+
+## Decisions
+
+1. **No admin rights in the MVP.** Every metric shipped in v1 works as a normal user. `powermetrics` and SMC writes are excluded.
+2. **Not sandboxed / not App Store.** The AppleSMC user client and IOReport are blocked by the App Sandbox. Distribution: Developer ID / local build. Hardened Runtime stays on.
+3. **Undocumented sources sit behind a protocol** (`SensorReading` providers). If a key or symbol disappears, that provider reports `.unavailable(reason)` and the UI shows "—" with a tooltip. Nothing crashes and nothing substitutes another sensor.
+4. **IOReport loaded via `dlopen`/`dlsym`**, not linked, so a missing symbol degrades gracefully instead of failing at launch.
+5. **Temperature keys are discovered, not hard-coded.** At launch we enumerate SMC keys once (`#KEY`, ~2,200 keys, about 30 ms), keep the `Tp*`/`Tg*` keys with type `flt ` and values in a plausible range (10–110 °C), then poll only that set.
+6. **Labelling rule:** every value carries a `Provenance` (`.official`, `.undocumented`, `.derived`) shown in the diagnostics window and in tooltips.
+
+## Fan-control investigation (deferred, no writes)
+
+- Known-community approach on Apple Silicon: as root, write `Ftst=1`, then `F{n}Md=1` (forced) and `F{n}Tg=<rpm>`. Restore `F{n}Md=0` on exit/sleep.
+- Requirements: a privileged helper registered with `SMAppService.daemon`, XPC with code-signing requirements, a watchdog that restores automatic mode if the app dies, and handling for sleep/wake.
+- Risk assessment: a wrong value can't override thermal protection (the SMC still throttles and trips), but it can leave fans at the wrong speed until reboot. **Recommendation:** a separate milestone with an explicit opt-in, read-only until then.
+
+## Measured overhead budget (targets, validated in M6)
+
+- Idle CPU at 2 s refresh with the popover closed: **< 0.3 %** of one core.
+- Resident memory: **< 40 MB**.
+- With the popover closed, sample only the metrics shown in the menu bar. Sample everything only while the popover or window is visible.

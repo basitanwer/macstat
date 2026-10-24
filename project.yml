@@ -1,0 +1,63 @@
+name: MacPulse
+options:
+  bundleIdPrefix: com.basitanwer
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    ENABLE_HARDENED_RUNTIME: YES
+    DEAD_CODE_STRIPPING: YES
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  MacPulse:
+    type: application
+    platform: macOS
+    sources: [Sources/MacPulse]
+    dependencies:
+      - target: MacPulseCore
+    info:
+      path: Sources/MacPulse/Info.plist
+      properties:
+        CFBundleDisplayName: MacPulse
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHumanReadableCopyright: ""
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.basitanwer.MacPulse
+        ENABLE_APP_SANDBOX: NO
+  MacPulseCore:
+    type: framework.static
+    platform: macOS
+    sources: [Sources/MacPulseCore]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.basitanwer.MacPulseCore
+        GENERATE_INFOPLIST_FILE: YES
+  MacPulseCoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/MacPulseCoreTests]
+    dependencies:
+      - target: MacPulseCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.basitanwer.MacPulseCoreTests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  MacPulse:
+    build:
+      targets:
+        MacPulse: all
+    test:
+      targets: [MacPulseCoreTests]
