@@ -1,0 +1,397 @@
+<title>MacPulse Dashboard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: a native-looking macOS window on a desktop stage (charts or diagnostics), design notes below.
+   Tokens follow menubar-mockup.html; series colours validated with the dataviz palette checker (light and dark). */
+:root {
+  --page: #e9ebee; --ink: #1d1d1f; --ink-2: #6e6e73; --ink-3: #a1a1a6; --hair: rgba(0,0,0,.10);
+  --win: #f6f6f7; --win-edge: rgba(0,0,0,.18); --bar: #ececee; --card: #ffffff; --well: rgba(0,0,0,.045); --track: rgba(0,0,0,.08);
+  --sel: rgba(0,0,0,.08); --accent: #007aff;
+  --s1: #007aff; --s2: #0f9478; --s3: #c66a00; --s4: #a24bd0;
+  --up: #1d1d1f; --down: #e5342b;
+  --ok: #28a745; --warn: #c66a00; --crit: #e5342b;
+  --gap: rgba(0,0,0,.06); --gap-line: rgba(0,0,0,.14);
+  --wall-a: #9fb7b3; --wall-b: #d8c7a8; --wall-c: #6f8f9a;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #141518; --ink: #f5f5f7; --ink-2: #a1a1a6; --ink-3: #6e6e73; --hair: rgba(255,255,255,.10);
+  --win: #232326; --win-edge: rgba(255,255,255,.16); --bar: #2c2c30; --card: #1c1c1e; --well: rgba(255,255,255,.05); --track: rgba(255,255,255,.10);
+  --sel: rgba(255,255,255,.10); --accent: #0a84ff;
+  --s1: #0a84ff; --s2: #1fa785; --s3: #d57800; --s4: #bf5af2;
+  --up: #f5f5f7; --down: #ff453a; --ok: #32d74b; --warn: #ff9f0a; --crit: #ff453a;
+  --gap: rgba(255,255,255,.05); --gap-line: rgba(255,255,255,.14);
+  --wall-a: #2d3d3f; --wall-b: #4a4234; --wall-c: #1d2b33; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --page: #141518; --ink: #f5f5f7; --ink-2: #a1a1a6; --ink-3: #6e6e73; --hair: rgba(255,255,255,.10);
+  --win: #232326; --win-edge: rgba(255,255,255,.16); --bar: #2c2c30; --card: #1c1c1e; --well: rgba(255,255,255,.05); --track: rgba(255,255,255,.10);
+  --sel: rgba(255,255,255,.10); --accent: #0a84ff;
+  --s1: #0a84ff; --s2: #1fa785; --s3: #d57800; --s4: #bf5af2;
+  --up: #f5f5f7; --down: #ff453a; --ok: #32d74b; --warn: #ff9f0a; --crit: #ff453a;
+  --gap: rgba(255,255,255,.05); --gap-line: rgba(255,255,255,.14);
+  --wall-a: #2d3d3f; --wall-b: #4a4234; --wall-c: #1d2b33; color-scheme: dark }
+
+body { background: var(--page); color: var(--ink); font-family: var(--font); font-size: 13px; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 24px; }
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; }
+header.top h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+header.top p { margin: 4px 0 0; color: var(--ink-2); max-width: 64ch; line-height: 1.45; }
+.seg { display: inline-flex; background: var(--track); border-radius: 7px; padding: 2px; gap: 2px; }
+.seg button { font: inherit; font-size: 12px; border: 0; background: transparent; color: var(--ink); padding: 3px 10px; border-radius: 5px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.18); font-weight: 600; }
+.seg button:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ctl-label { font-size: 11px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; margin-right: 6px; }
+
+.stage-scroll { overflow-x: auto; border-radius: 12px; }
+.stage { min-width: 980px; padding: 28px; border-radius: 12px;
+  background: radial-gradient(120% 90% at 15% 10%, var(--wall-b), transparent 60%), radial-gradient(90% 90% at 90% 80%, var(--wall-c), transparent 65%), var(--wall-a); }
+.window { width: 920px; margin: 0 auto; background: var(--win); border-radius: 12px; border: .5px solid var(--win-edge);
+  box-shadow: 0 24px 60px rgba(0,0,0,.30), 0 2px 8px rgba(0,0,0,.12); overflow: hidden; }
+.titlebar { height: 52px; background: var(--bar); border-bottom: .5px solid var(--hair); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 14px; }
+.lights { display: flex; gap: 8px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+.lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+.titlebar .title { font-weight: 600; font-size: 13px; display: flex; gap: 12px; align-items: center; }
+.titlebar .right { justify-self: end; display: flex; gap: 10px; align-items: center; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.btn { font: inherit; font-size: 12px; border: .5px solid var(--hair); background: var(--card); color: var(--ink); padding: 3px 10px; border-radius: 6px; cursor: pointer; }
+
+.body { padding: 16px; display: grid; gap: 12px; }
+.summary { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.stat { background: var(--card); border-radius: 8px; padding: 8px 10px; display: grid; gap: 2px; border: .5px solid var(--hair); }
+.stat .k { font-size: 10.5px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .05em; }
+.stat .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat .v small { font-size: 11px; color: var(--ink-2); font-weight: 500; }
+.stat .d { font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.card { background: var(--card); border-radius: 10px; border: .5px solid var(--hair); padding: 10px 12px 6px; display: grid; gap: 4px; position: relative; }
+.card-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card-h h3 { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
+.card-h .read { font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; }
+.card-h .read b { color: var(--ink); font-weight: 600; font-size: 13px; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; min-height: 15px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { width: 10px; height: 2px; border-radius: 1px; background: var(--c); display: inline-block; }
+.legend i.box { height: 8px; width: 8px; border-radius: 2px; }
+.legend i.hatch { height: 8px; width: 12px; border-radius: 2px; background: repeating-linear-gradient(135deg, var(--gap-line) 0 1.5px, var(--gap) 1.5px 4px); }
+svg.chart { width: 100%; height: 150px; display: block; overflow: visible; }
+svg.chart text { font-family: var(--font); font-size: 9.5px; fill: var(--ink-3); font-variant-numeric: tabular-nums; }
+svg.chart .grid-l { stroke: var(--hair); stroke-width: 1; }
+svg.chart .cross { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 2 2; }
+.hint { font-size: 10.5px; color: var(--ink-3); }
+
+/* Diagnostics */
+.table-wrap { overflow-x: auto; background: var(--card); border-radius: 10px; border: .5px solid var(--hair); }
+table { border-collapse: collapse; width: 100%; font-size: 12px; }
+th { text-align: left; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); padding: 8px 10px; border-bottom: .5px solid var(--hair); position: sticky; top: 0; background: var(--card); }
+td { padding: 6px 10px; border-bottom: .5px solid var(--hair); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td code { font-family: var(--mono); font-size: 11px; color: var(--ink-2); }
+.kind { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
+.kind.official { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+.kind.undoc { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.kind.derived { background: var(--well); color: var(--ink-2); }
+.kind.third { background: color-mix(in srgb, var(--s4) 14%, transparent); color: var(--s4); }
+.na { color: var(--ink-3); cursor: help; }
+
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 20px 32px; }
+.note { min-width: 0; }
+.note h2 { margin: 0 0 6px; font-size: 13px; font-weight: 650; }
+.note p, .note li { color: var(--ink-2); line-height: 1.5; margin: 0; }
+.note ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.note code { font-family: var(--mono); font-size: 11.5px; color: var(--ink); }
+.decision { border-left: 3px solid var(--warn); padding-left: 10px; }
+.sample { font-size: 11px; color: var(--ink-2); margin: 0; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>MacPulse dashboard</h1>
+      <p>Opened from the menu bar item's right-click menu. History for the last hour (every sample) or 24 hours (1-minute averages), and a diagnostics table showing where every reading comes from. Hover a chart to read every chart at that moment.</p>
+    </div>
+    <div><span class="ctl-label">Look</span>
+      <div class="seg" role="group" aria-label="Appearance" id="themeSeg">
+        <button type="button" data-t="" aria-pressed="true">System</button>
+        <button type="button" data-t="light" aria-pressed="false">Light</button>
+        <button type="button" data-t="dark" aria-pressed="false">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="stage-scroll">
+    <div class="stage">
+      <div class="window" role="group" aria-label="MacPulse Dashboard window">
+        <div class="titlebar">
+          <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="title">
+            <span class="seg" role="group" aria-label="View" id="viewSeg">
+              <button type="button" data-v="charts" aria-pressed="true">Charts</button>
+              <button type="button" data-v="diag" aria-pressed="false">Diagnostics</button>
+            </span>
+          </div>
+          <div class="right">
+            <span id="hoverTime">now 21:30</span>
+            <span class="seg" role="group" aria-label="Time range" id="rangeSeg">
+              <button type="button" data-r="1h" aria-pressed="true">1 hour</button>
+              <button type="button" data-r="24h" aria-pressed="false">24 hours</button>
+            </span>
+          </div>
+        </div>
+        <div class="body" id="body"></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="sample">Sample data shaped like this M2 Pro: a 15-minute Xcode build around 21:05 in the 1-hour view. Real readings replace it.</p>
+
+  <div class="notes">
+    <div class="note">
+      <h2>Charts</h2>
+      <ul>
+        <li>Summary tiles: current value with the range's average and peak.</li>
+        <li>Six charts in a fixed order matching the popover: CPU, memory, chip power, temperature, network, fans.</li>
+        <li>One axis per chart. Power is four lines (CPU, GPU, Memory, Neural Engine), not a stack, so each can be read.</li>
+        <li>Temperature shows the Chip average and the hottest P-core, with the 60 °C and 70 °C lines labelled.</li>
+        <li>Network keeps the menu bar's look: upload above, download below in red, each half on its own scale (both labelled).</li>
+        <li>Missing data is a hatched gap with the reason on hover, never a line at zero.</li>
+      </ul>
+    </div>
+    <div class="note decision">
+      <h2>Decided: history while the popover is closed</h2>
+      <p>Today power, temperatures and fans are read only while the popover is open, so 24-hour charts would be mostly gaps. Decided (owner, 2026-10-24): a <b>background sample once a minute</b> of SMC temperatures, fans and GPU power for the history (about 0.01 % CPU; a setting, on by default). CPU, memory and Neural Engine power still need <code>powermetrics</code>, which runs only while a power view is open, so they stay gapped. CPU, memory and network are already sampled every 2 s.</p>
+    </div>
+    <div class="note">
+      <h2>Diagnostics</h2>
+      <ul>
+        <li>Every reading with its current value, the API or key it comes from, and whether that source is official, undocumented, derived or a third party.</li>
+        <li>Unavailable readings show "—" and the reason in the Status column.</li>
+        <li>"Copy as text" puts the table on the clipboard for bug reports.</li>
+        <li>This is where the deferred <code>Provenance</code> type gets its first real use.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const ui = { view: 'charts', range: '1h', hover: null };
+  const N = 360;  // points drawn per chart (1 h: every 10 s; 24 h: every 4 min)
+
+  // Deterministic noise so the mockup looks the same on every load.
+  function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
+
+  // Build sample series for a range. `t` runs 0..1 across the window.
+  function build(range) {
+    const r = rng(range === '1h' ? 7 : 11);
+    const busy = range === '1h' ? (t => t > .55 && t < .80) : (t => (t > .38 && t < .45) || (t > .82 && t < .86) || (t > .985));
+    const out = { cpu: [], mem: [], pCPU: [], pGPU: [], pMem: [], pANE: [], chip: [], pcore: [], up: [], down: [], f1: [], f2: [] };
+    // CPU power exists only where powermetrics ran: while the popover or dashboard was open.
+    const pmOpen = range === '1h' ? (t => (t > .30 && t < .36) || t > .83) : (t => (t > .60 && t < .605) || t > .993);
+    let temp = 44, fan = 0, mem = 18.2;
+    for (let i = 0; i < N; i++) {
+      const t = i / (N - 1), b = busy(t);
+      const cpu = b ? 70 + r() * 25 : 6 + r() * 14 + (r() < .05 ? 25 : 0);
+      out.cpu.push(cpu);
+      mem += (b ? .02 : -.004) + (r() - .5) * .05; mem = Math.min(26, Math.max(16.5, mem)); out.mem.push(mem);
+      temp += ((b ? 57 : 45) - temp) * .06 + (r() - .5) * .6; out.chip.push(temp);
+      const pc = b ? temp + 12 + r() * 14 : null;  // P-core sensors only report while the P-cores are busy
+      out.pcore.push(pc);
+      fan += ((b && temp > 54 ? 2300 : 0) - fan) * .08; out.f1.push(fan < 300 ? 0 : fan); out.f2.push(fan < 300 ? 0 : fan * 1.07);
+      out.pGPU.push(.03 + r() * .2 + (b ? .3 : 0));
+      const live = pmOpen(t);
+      out.pCPU.push(live ? (b ? 18 + r() * 8 : 1.2 + r() * 1.5) : null);
+      out.pMem.push(live ? (b ? 1.4 + r() * .4 : .25 + r() * .1) : null);
+      out.pANE.push(live ? 0 : null);
+      const burst = r() < .06;
+      out.down.push((burst ? 1500 + r() * 3000 : 8 + r() * 60) * 1000);
+      out.up.push((burst ? 40 + r() * 200 : 2 + r() * 20) * 1000);
+    }
+    return out;
+  }
+  let data = build('1h');
+
+  const W = 420, H = 150, L = 34, R = 6, T = 8, B = 20;  // chart box inside the SVG
+  const x = i => L + (i / (N - 1)) * (W - L - R);
+  const ticksX = () => ui.range === '1h'
+    ? [[0, '20:30'], [.25, '20:45'], [.5, '21:00'], [.75, '21:15'], [1, '21:30']]
+    : [[0, '21:30'], [.25, '03:30'], [.5, '09:30'], [.75, '15:30'], [1, '21:30']];
+  const timeAt = i => {
+    const minutes = ui.range === '1h' ? 60 * (1 - i / (N - 1)) : 1440 * (1 - i / (N - 1));
+    const d = new Date(2026, 9, 24, 21, 30); d.setMinutes(d.getMinutes() - Math.round(minutes));
+    return d.toTimeString().slice(0, 5);
+  };
+
+  function frame(yTicks, y) {
+    let s = yTicks.map(([v, label]) => `<line class="grid-l" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 5}" y="${y(v) + 3}" text-anchor="end">${label}</text>`).join('');
+    s += ticksX().map(([f, label], k, all) => `<text x="${L + f * (W - L - R)}" y="${H - 5}" text-anchor="${k === 0 ? 'start' : k === all.length - 1 ? 'end' : 'middle'}">${label}</text>`).join('');
+    return s;
+  }
+  // Path through non-null points; nulls break the line.
+  function line(series, y) {
+    let d = '', pen = false;
+    series.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); pen = true; });
+    return d;
+  }
+  function area(series, y, base) {
+    let d = '', run = [];
+    const flush = () => { if (run.length > 1) d += 'M' + run.map(([i, v]) => x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join('L') + `L${x(run.at(-1)[0]).toFixed(1)} ${base}L${x(run[0][0]).toFixed(1)} ${base}Z`; run = []; };
+    series.forEach((v, i) => v == null ? flush() : run.push([i, v])); flush();
+    return d;
+  }
+  // Hatched bands where a series has no data, with the reason as a tooltip.
+  function gaps(series, reason) {
+    let s = '', start = null;
+    const close = end => { s += `<rect x="${x(start)}" y="${T}" width="${Math.max(1, x(end) - x(start))}" height="${H - T - B}" fill="url(#hatch)"><title>${reason}</title></rect>`; start = null; };
+    series.forEach((v, i) => { if (v == null && start == null) start = i; if (v != null && start != null) close(i); });
+    if (start != null) close(N - 1);
+    return s;
+  }
+  const defs = `<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--gap)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--gap-line)" stroke-width="1.5"/></pattern></defs>`;
+  function cross() {
+    if (ui.hover == null) return '';
+    return `<line class="cross" x1="${x(ui.hover)}" x2="${x(ui.hover)}" y1="${T}" y2="${H - B}"/>`;
+  }
+  const dot = (i, v, y, c) => v == null ? '' : `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${c}" stroke="var(--card)" stroke-width="2"/>`;
+
+  const fmtRate = b => b >= 999500 ? (b / 1e6).toFixed(b >= 9.95e6 ? 0 : 1) + ' MB/s' : (b > 0 && b < 500 ? '<1' : Math.round(b / 1000)) + ' KB/s';
+  const avg = a => { const v = a.filter(n => n != null); return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null; };
+  const max = a => { const v = a.filter(n => n != null); return v.length ? Math.max(...v) : null; };
+  const at = a => a[ui.hover ?? N - 1];
+  const last = (a) => { for (let i = (ui.hover ?? N - 1); i >= 0; i--) if (a[i] != null) return i === (ui.hover ?? N - 1) ? a[i] : null; return null; };
+
+  function card(id, title, read, legend, svg) {
+    return `<section class="card" aria-label="${title}"><div class="card-h"><h3>${title}</h3><span class="read">${read}</span></div>
+      <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" data-chart="${id}" role="img" aria-label="${title} chart">${defs}${svg}</svg>
+      <div class="legend">${legend}</div></section>`;
+  }
+  const lg = (c, label, cls = '') => `<span><i class="${cls}" style="--c:${c}"></i>${label}</span>`;
+  const dash = reason => `<span class="na" title="${reason}">—</span>`;
+
+  function charts() {
+    const d = data;
+    // CPU
+    const yC = v => T + (1 - v / 100) * (H - T - B);
+    const cpuSvg = frame([[0, '0%'], [50, '50%'], [100, '100%']], yC) + `<path d="${area(d.cpu, yC, yC(0))}" fill="var(--s1)" opacity=".14"/><path d="${line(d.cpu, yC)}" fill="none" stroke="var(--s1)" stroke-width="1.5"/>` + cross() + (ui.hover != null ? dot(ui.hover, at(d.cpu), yC, 'var(--s1)') : '');
+    // Memory
+    const yM = v => T + (1 - v / 32) * (H - T - B);
+    const memSvg = frame([[0, '0'], [16, '16 GB'], [32, '32 GB']], yM) + `<path d="${area(d.mem, yM, yM(0))}" fill="var(--s1)" opacity=".14"/><path d="${line(d.mem, yM)}" fill="none" stroke="var(--s1)" stroke-width="1.5"/>` + cross() + (ui.hover != null ? dot(ui.hover, at(d.mem), yM, 'var(--s1)') : '');
+    // Power
+    const pMax = 30, yP = v => T + (1 - v / pMax) * (H - T - B);
+    const pmReason = 'CPU, memory and Neural Engine power need powermetrics, which runs only while the popover’s System page or this window is open';
+    const powSvg = frame([[0, '0 W'], [15, '15 W'], [30, '30 W']], yP) + gaps(d.pCPU, pmReason) +
+      [['pGPU', 's2'], ['pMem', 's3'], ['pANE', 's4'], ['pCPU', 's1']].map(([k, c]) => `<path d="${line(d[k], yP)}" fill="none" stroke="var(--${c})" stroke-width="1.5"/>`).join('') + cross() +
+      (ui.hover != null ? [['pCPU', 's1'], ['pGPU', 's2'], ['pMem', 's3']].map(([k, c]) => dot(ui.hover, at(d[k]), yP, `var(--${c})`)).join('') : '');
+    // Temperature
+    const yT = v => T + (1 - (v - 30) / 60) * (H - T - B);
+    const thr = (v, c, label) => `<line x1="${L}" x2="${W - R}" y1="${yT(v)}" y2="${yT(v)}" stroke="var(--${c})" stroke-width="1" stroke-dasharray="4 3"/><text x="${W - R - 2}" y="${yT(v) - 3}" text-anchor="end" style="fill:var(--${c})">${label}</text>`;
+    const tempSvg = frame([[30, '30°'], [60, '60°'], [90, '90°']], yT) + thr(60, 'warn', '60° warm') + thr(70, 'crit', '70° hot') +
+      `<path d="${line(d.chip, yT)}" fill="none" stroke="var(--s1)" stroke-width="1.5"/><path d="${line(d.pcore, yT)}" fill="none" stroke="var(--s4)" stroke-width="1.5"/>` + cross() +
+      (ui.hover != null ? dot(ui.hover, at(d.chip), yT, 'var(--s1)') + dot(ui.hover, at(d.pcore), yT, 'var(--s4)') : '');
+    // Network, mirrored: each half has its own scale, labelled on its own side of the axis
+    const mid = T + (H - T - B) / 2, half = (H - T - B) / 2 - 1;
+    const upMax = Math.max(16000, max(d.up)), dnMax = Math.max(16000, max(d.down));
+    const yU = v => mid - (v / upMax) * half, yD = v => mid + (v / dnMax) * half;
+    const step = (W - L - R) / N;
+    let net = `<line class="grid-l" x1="${L}" x2="${W - R}" y1="${mid}" y2="${mid}"/>` +
+      `<text x="${L + 3}" y="${T + 8}">↑ ${fmtRate(upMax)}</text><text x="${L + 3}" y="${H - B - 3}">↓ ${fmtRate(dnMax)}</text>` +
+      ticksX().map(([f, label], k, all) => `<text x="${L + f * (W - L - R)}" y="${H - 5}" text-anchor="${k === 0 ? 'start' : k === all.length - 1 ? 'end' : 'middle'}">${label}</text>`).join('');
+    net += `<g fill="var(--up)">${d.up.map((v, i) => `<rect x="${x(i).toFixed(1)}" y="${yU(v).toFixed(1)}" width="${step.toFixed(2)}" height="${Math.max(.5, mid - yU(v)).toFixed(1)}"/>`).join('')}</g>`;
+    net += `<g fill="var(--down)">${d.down.map((v, i) => `<rect x="${x(i).toFixed(1)}" y="${mid}" width="${step.toFixed(2)}" height="${Math.max(.5, yD(v) - mid).toFixed(1)}"/>`).join('')}</g>` + cross();
+    // Fans
+    const yF = v => T + (1 - v / 6000) * (H - T - B);
+    const fanSvg = frame([[0, 'Off'], [3000, '3,000'], [6000, '6,000']], yF) + `<path d="${line(d.f1, yF)}" fill="none" stroke="var(--s1)" stroke-width="1.5"/><path d="${line(d.f2, yF)}" fill="none" stroke="var(--s3)" stroke-width="1.5"/>` + cross();
+
+    const v = (a, f) => { const n = at(a); return n == null ? null : f(n); };
+    const pct = n => Math.round(n) + '%', gb = n => n.toFixed(1) + ' GB', w = n => n < 1 ? n.toFixed(2) + ' W' : n.toFixed(1) + ' W', deg = n => Math.round(n) + '°', rpm = n => n === 0 ? 'Off' : Math.round(n).toLocaleString('en-US') + ' rpm';
+    const show = (val, reason) => val ?? dash(reason);
+    const range = ui.range === '1h' ? 'hour' : '24 h';
+
+    const stat = (k, val, unit, detail) => `<div class="stat"><span class="k">${k}</span><span class="v">${val}<small>${unit}</small></span><span class="d">${detail}</span></div>`;
+    const summary = `<div class="summary">
+      ${stat('CPU', Math.round(at(d.cpu)), '%', `avg ${pct(avg(d.cpu))} · peak ${pct(max(d.cpu))}`)}
+      ${stat('Memory', at(d.mem).toFixed(1), ' / 32 GB', `peak ${gb(max(d.mem))}`)}
+      ${stat('Chip power', at(d.pCPU) == null ? dash(pmReason) : (at(d.pCPU) + at(d.pGPU) + at(d.pMem)).toFixed(1), at(d.pCPU) == null ? '' : ' W', `CPU peak ${max(d.pCPU) == null ? '—' : w(max(d.pCPU))}`)}
+      ${stat('Chip temp', Math.round(at(d.chip)), '°', `peak ${deg(max(d.chip))} · P-cores ${deg(max(d.pcore))}`)}
+      ${stat('Network', fmtRate(at(d.down)).split(' ')[0], ' ' + fmtRate(at(d.down)).split(' ')[1] + ' ↓', `↑ ${fmtRate(at(d.up))}`)}
+      ${stat('Fans', at(d.f1) === 0 ? 'Off' : Math.round(at(d.f1)).toLocaleString('en-US'), at(d.f1) === 0 ? '' : ' rpm', `peak ${rpm(max(d.f1))}`)}
+    </div>`;
+
+    return summary + `<div class="grid">
+      ${card('cpu', 'CPU', `<b>${v(d.cpu, pct)}</b> · ${range} avg ${pct(avg(d.cpu))}`, '', cpuSvg)}
+      ${card('mem', 'Memory used', `<b>${v(d.mem, gb)}</b> of 32 GB · pressure <span style="color:var(--ok);font-weight:600">normal</span>`, '', memSvg)}
+      ${card('pow', 'Chip power', `CPU <b>${show(v(d.pCPU, w), pmReason)}</b> · GPU <b>${v(d.pGPU, w)}</b>`,
+        lg('var(--s1)', 'CPU') + lg('var(--s2)', 'GPU') + lg('var(--s3)', 'Memory') + lg('var(--s4)', 'Neural Engine') + lg('', 'not measured', 'hatch'), powSvg)}
+      ${card('temp', 'Temperature', `Chip <b>${v(d.chip, deg)}</b> · P-cores <b>${show(v(d.pcore, deg), 'Performance-core sensors only report while those cores are busy')}</b>`,
+        lg('var(--s1)', 'Chip average') + lg('var(--s4)', 'Hottest P-core (only while busy)'), tempSvg)}
+      ${card('net', 'Network · Wi-Fi en0', `↑ <b>${v(d.up, fmtRate)}</b> · <span style="color:var(--down)">↓</span> <b>${v(d.down, fmtRate)}</b>`,
+        lg('var(--up)', 'Upload (own scale)', 'box') + lg('var(--down)', 'Download (own scale)', 'box'), net)}
+      ${card('fans', 'Fans', `Fan 1 <b>${v(d.f1, rpm)}</b> · Fan 2 <b>${v(d.f2, rpm)}</b>`, lg('var(--s1)', 'Fan 1') + lg('var(--s3)', 'Fan 2'), fanSvg)}
+    </div>
+    <div class="hint">${ui.range === '1h' ? 'Every sample from the last hour (2 s).' : '1-minute averages. Temperatures, fans and GPU power come from the once-a-minute background sample (see the decision below).'} Hatched areas weren't measured; hover them for the reason.</div>`;
+  }
+
+  const rows = [
+    ['CPU load', '23 %', 'host_processor_info', 'official', 'Mach', 'Live'],
+    ['Core types', '8 P · 4 E', 'IODeviceTree cpus/cluster-type', 'official', 'IOKit registry', 'Read at launch'],
+    ['Memory', '18.5 / 32 GB', 'host_statistics64, vm.swapusage', 'official', 'Mach, sysctl', 'Live'],
+    ['Memory pressure', 'Normal', 'kern.memorystatus_vm_pressure_level', 'official', 'sysctl', 'Live'],
+    ['Thermal state', 'Nominal', 'ProcessInfo.thermalState', 'official', 'Foundation', 'Live'],
+    ['CPU power', '2.1 W', 'powermetrics cpu_power', 'undoc', 'sudo rule, exact arguments', 'Live while a power view is open'],
+    ['GPU power', '0.23 W', 'IOReport "GPU Energy"', 'undoc', 'dlopen, nJ counter', 'Live'],
+    ['Memory power', '0.31 W', 'IOReport DRAM energy', 'undoc', 'live only while powermetrics runs', 'Live while a power view is open'],
+    ['Neural Engine power', null, 'IOReport ANE energy', 'undoc', 'frozen for unprivileged apps on macOS 27', "macOS hasn't updated this energy counter in the last 10 seconds."],
+    ['Chip temperature', '47°', 'average of SMC Te* + Tg*', 'derived', '20 sensors', 'Live'],
+    ['P-core temperature', null, 'SMC Tp* (54 keys)', 'undoc', 'report only while P-cores are busy', 'Performance cores idle'],
+    ['GPU temperature', '46°', 'SMC Tg* (10 keys)', 'undoc', 'flt, little-endian', 'Live'],
+    ['Fans', 'Off · Off', 'SMC F0Ac, F1Ac (min F0Mn, max F0Mx)', 'undoc', 'no F0ID, so "Fan 1/2"', 'Live'],
+    ['Network throughput', '↑ 10 · ↓ 11 KB/s', 'net.link.generic.ifdata (IFMIB_IFDATA)', 'official', '64-bit, exact', 'Live'],
+    ['Primary interface', 'en0 (Wi-Fi)', 'SCDynamicStore State:/Network/Global', 'official', 'change notifications', 'Live'],
+    ['Wi-Fi link', '−50 dBm · 433 Mbps', 'CoreWLAN', 'official', 'no network name (no Location permission)', 'Live'],
+    ['Apps using the network', '5 apps', 'nettop -L 1 CSV', 'undoc', 'per-connection tracking', 'Live while the Network page is open'],
+    ['Public IP', '203.0.113.47', 'ipv4/ipv6.icanhazip.com', 'third', 'HTTPS, cached 10 min', 'Fetched 3 min ago'],
+    ['Per-process CPU, memory, power', '412 processes', 'proc_pid_rusage', 'official', '310 root processes hidden', 'Live while the System page is open'],
+  ];
+  const kindLabel = { official: 'Official', undoc: 'Undocumented', derived: 'Derived', third: 'Third party' };
+  function diagnostics() {
+    return `<div style="display:flex;justify-content:space-between;align-items:center"><span class="hint">Where each reading comes from, as of 21:30. "—" means unavailable; the Status column says why.</span><button type="button" class="btn">Copy as text</button></div>
+      <div class="table-wrap"><table><thead><tr><th>Reading</th><th>Value</th><th>Source</th><th>Kind</th><th>Detail</th><th>Status</th></tr></thead><tbody>
+      ${rows.map(([name, value, source, kind, detail, status]) => `<tr><td>${name}</td><td class="num">${value ?? `<span class="na" title="${status}">—</span>`}</td><td><code>${source}</code></td><td><span class="kind ${kind}">${kindLabel[kind]}</span></td><td style="color:var(--ink-2)">${detail}</td><td style="color:${value == null ? 'var(--ink-2)' : 'var(--ink)'}">${status}</td></tr>`).join('')}
+      </tbody></table></div>`;
+  }
+
+  function render() {
+    $('#body').innerHTML = ui.view === 'charts' ? charts() : diagnostics();
+    $('#rangeSeg').style.visibility = ui.view === 'charts' ? 'visible' : 'hidden';
+    $('#hoverTime').textContent = ui.view !== 'charts' ? '' : ui.hover == null ? 'now 21:30' : 'at ' + timeAt(ui.hover);
+  }
+
+  function seg(id, attr, fn) {
+    const el = $(id);
+    el.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      fn(b.dataset[attr]); render();
+    });
+  }
+  seg('#viewSeg', 'v', v => { ui.view = v; ui.hover = null; });
+  seg('#rangeSeg', 'r', r => { ui.range = r; ui.hover = null; data = build(r); });
+  seg('#themeSeg', 't', t => { t ? document.documentElement.setAttribute('data-theme', t) : document.documentElement.removeAttribute('data-theme'); });
+
+  // Shared crosshair: hovering any chart moves it on every chart and updates every reading.
+  $('#body').addEventListener('pointermove', e => {
+    const svg = e.target.closest('svg.chart'); if (!svg) return;
+    const box = svg.getBoundingClientRect();
+    const px = (e.clientX - box.left) / box.width * W;
+    const i = Math.round((px - L) / (W - L - R) * (N - 1));
+    const next = i < 0 || i >= N ? null : i;
+    if (next !== ui.hover) { ui.hover = next; render(); }
+  });
+  $('#body').addEventListener('pointerleave', () => { if (ui.hover != null) { ui.hover = null; render(); } });
+
+  render();
+})();
+</script>

@@ -17,7 +17,8 @@ See [feasibility.md](feasibility.md) for the data sources behind each metric.
 | Design process | HTML mockup approved before each new UI surface. Dashboard and Settings mockups (D1) happen before M5 |
 | Defaults | Refresh 2 s (options 1 / 2 / 5 s), °C, follow system appearance |
 | Network (owner request, locked 2026-10-24) | Menu bar: mirrored upload/download graph (upload above the centre line in the menu bar text colour, download below in red, each half scaled to its own peak with a 16 KB/s floor) plus fixed-width stacked rates; the item stops being a template image and redraws on appearance change. Popover gets two pages under the header, **System** (today's sections) and **Network** (rates + graph, primary interface card, local/router/DNS/public addresses with copy on click, other interfaces, apps using the network sorted by download or upload); the popover always opens on System (owner, 2026-10-24: replaced the click-target page choice); the switch shows Network. Public IP from `ipv4.icanhazip.com` / `ipv6.icanhazip.com`, fetched when the Network page opens, cached 10 min, refetched on primary-interface change, never while closed. No Location permission: Wi-Fi shown without its name. nettop and public IP run only while the Network page shows; SMC/IOReport/process sampling only while System shows. Approved mockup: `docs/design/network-mockup.html` |
-| Temperature | Popover leads with **Chip** = average of the always-reporting GPU and other-die sensors (`Tg*`/`Te*`), so it doesn't jump when the performance cores wake; P-core avg/max shown underneath. Alert source (chip vs sustained P-core average) to settle in M5 Normal < 60 °C, orange 60–70 °C, red ≥ 70 °C. "Show sensors" expands every reading. Future fan control: full speed from 60 °C, only ever raising the minimum, macOS thermal state overrides |
+| Dashboard & Settings (locked 2026-10-24) | Approved mockups: `docs/design/dashboard-mockup.html`, `docs/design/settings-mockup.html`. **24-hour history:** temperatures, fans and GPU power are read once a minute while the popover is closed (in memory only; a General setting, on by default); CPU/memory/ANE power stay gapped without powermetrics. **High-temperature alert** watches the Chip average by default (hottest P-core, sustained, selectable). Settings tabs: General, Menu Bar (styles or hidden per part, extras), Alerts |
+| Temperature | Popover leads with **Chip** = average of the always-reporting GPU and other-die sensors (`Tg*`/`Te*`), so it doesn't jump when the performance cores wake; P-core avg/max shown underneath. Alert source: Chip average by default (owner, 2026-10-24). Normal < 60 °C, orange 60–70 °C, red ≥ 70 °C. "Show sensors" expands every reading. Future fan control: full speed from 60 °C, only ever raising the minimum, macOS thermal state overrides |
 
 ## Stack
 
@@ -171,9 +172,9 @@ Key contracts:
 - [ ] Network chart in the Dashboard (M5) and network settings (graph on/off, units bits/bytes) in Settings (M5)
 
 ### D1 — Dashboard & Settings design (before M5)
-- [ ] HTML mockup of the Dashboard window (1 h / 24 h charts, diagnostics table)
-- [ ] HTML mockup of the Settings window (menu bar styles, units, refresh, login, alerts)
-- [ ] Review with user and lock both
+- [x] HTML mockup of the Dashboard window (1 h / 24 h charts, diagnostics table) — `docs/design/dashboard-mockup.html`
+- [x] HTML mockup of the Settings window (menu bar styles, units, refresh, login, alerts) — `docs/design/settings-mockup.html`
+- [x] Review with user and lock both (approved 2026-10-24; history once a minute while closed, temperature alert on the Chip average)
 
 ### M5 — Dashboard, settings, alerts
 - [ ] History downsampler (1 h raw, 24 h at 1 min averages) + tests
