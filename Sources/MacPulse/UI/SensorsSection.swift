@@ -21,7 +21,7 @@ struct SensorsSection: View {
                 }
             }
             if !sensors.groups.isEmpty {
-                DisclosureButton(isExpanded: $showsSensors)
+                DisclosureButton(isExpanded: $showsSensors, collapsedTitle: "Show sensors", expandedTitle: "Hide sensors")
                 if showsSensors {
                     SensorList(groups: sensors.groups)
                 }
@@ -92,28 +92,6 @@ private struct FanTile: View {
     private var range: String? {
         guard let minimum = fan.minimumRPM, let maximum = fan.maximumRPM else { return nil }
         return "\(MetricFormat.rpm(minimum).replacingOccurrences(of: " rpm", with: "")) – \(MetricFormat.rpm(maximum))"
-    }
-}
-
-private struct DisclosureButton: View {
-    @Binding var isExpanded: Bool
-
-    var body: some View {
-        Button {
-            isExpanded.toggle()
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                Text(isExpanded ? "Hide sensors" : "Show sensors")
-            }
-            .font(.system(size: 11))
-            .foregroundStyle(.secondary)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
     }
 }
 

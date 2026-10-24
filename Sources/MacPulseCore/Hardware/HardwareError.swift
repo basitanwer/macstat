@@ -5,6 +5,7 @@ public enum HardwareError: Error, Equatable, CustomStringConvertible {
     case sysctl(String)
     case ioReport(String)
     case smc(String)
+    case command(String)
 
     public var description: String {
         switch self {
@@ -12,6 +13,7 @@ public enum HardwareError: Error, Equatable, CustomStringConvertible {
         case .sysctl(let name): "sysctl \(name) unavailable"
         case .ioReport(let message): message
         case .smc(let message): message
+        case .command(let message): message
         }
     }
 }

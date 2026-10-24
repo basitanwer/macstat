@@ -16,6 +16,7 @@ See [feasibility.md](feasibility.md) for the data sources behind each metric.
 | Alerts (v1, all off by default) | High chip temperature (chip average 70 °C for 30 s, the owner's "machine gets stuck" point), thermal state Serious/Critical, memory pressure Warning/Critical, total CPU > 90 % for 2 min (names top process) |
 | Design process | HTML mockup approved before each new UI surface. Dashboard and Settings mockups (D1) happen before M5 |
 | Defaults | Refresh 2 s (options 1 / 2 / 5 s), °C, follow system appearance |
+| Network (owner request, locked 2026-10-24) | Menu bar: mirrored upload/download graph (upload above the centre line in the menu bar text colour, download below in red, each half scaled to its own peak with a 16 KB/s floor) plus fixed-width stacked rates; the item stops being a template image and redraws on appearance change. Popover gets two pages under the header, **System** (today's sections) and **Network** (rates + graph, primary interface card, local/router/DNS/public addresses with copy on click, other interfaces, apps using the network sorted by download or upload); the popover always opens on System (owner, 2026-10-24: replaced the click-target page choice); the switch shows Network. Public IP from `ipv4.icanhazip.com` / `ipv6.icanhazip.com`, fetched when the Network page opens, cached 10 min, refetched on primary-interface change, never while closed. No Location permission: Wi-Fi shown without its name. nettop and public IP run only while the Network page shows; SMC/IOReport/process sampling only while System shows. Approved mockup: `docs/design/network-mockup.html` |
 | Temperature | Popover leads with **Chip** = average of the always-reporting GPU and other-die sensors (`Tg*`/`Te*`), so it doesn't jump when the performance cores wake; P-core avg/max shown underneath. Alert source (chip vs sustained P-core average) to settle in M5 Normal < 60 °C, orange 60–70 °C, red ≥ 70 °C. "Show sensors" expands every reading. Future fan control: full speed from 60 °C, only ever raising the minimum, macOS thermal state overrides |
 
 ## Stack
@@ -103,7 +104,7 @@ Key contracts:
 - [x] `EnergyTracker` (energy → W, staleness guard: flat or long-frozen counters are unavailable, never 0 W) + tests
 - [x] Power section in popover (no chip total unless every component is live); power sampled only while the popover is open (IOReport every 2 s cost +0.2 % CPU)
 - [x] Optional `powermetrics` source via sudo rule: parser, monitor (runs only while the popover is open, `sudo -n -l` check), per-component override, source tooltips, `docs/admin-power.md` + tests
-- [ ] End-to-end check and overhead measurement with the rule installed (user installs it; this session can't grant sudo permissions)
+- [x] End-to-end check with the rule installed: live CPU power 2.1 W; powermetrics costs 1.9 % of a core while the popover is open and stops when it closes
 - [ ] Optional watts in the menu bar: moved to M5 with the other menu bar settings
 - [ ] `Provenance` type: deferred to the M5 diagnostics table, its first real consumer (popover uses a tooltip naming IOReport)
 
@@ -127,6 +128,47 @@ Key contracts:
 - [x] "Top apps": processes grouped by the app macOS holds responsible (helpers and terminal commands count toward their app; services under their own name). User confirmed Firefox, Spotify, Ghostty rows
 - [x] Escape closes the popover (verified by the user with a real click; scripted accessibility clicks can't activate the app, so they can't test this)
 - [x] Popover-open cost measured: MacPulse 2.4 % + powermetrics 1.9 % of a core, 33 MB footprint. powermetrics is restarted if it exits (10 s back-off) and stops when the popover closes
+
+### N — Network (after M4; proposed order N0 → N1 → N2 → N3, then N4–N6)
+
+**N0 — Decisions and design**
+- [x] Owner decisions: icanhazip (IPv4 and IPv6 hosts) on Network page open, cached 10 min; no Location permission; mirrored graph + stacked rates (see the locked decisions table)
+- [x] HTML mockup: `docs/design/network-mockup.html` (menu bar graph + rates, two-page popover, Network page, missing-data states)
+- [x] Review with owner and lock the design (approved 2026-10-24, two-page popover)
+
+**N1 — Feasibility checks** (before code)
+- [x] Interface counters: `NET_RT_IFLIST2`/`getifaddrs` are truncated to 32 bits and rounded to 1 KiB for unprivileged apps on 27; `IFMIB_IFDATA` per interface is exact 64-bit (matches `netstat -ib`). Use that
+- [ ] Interface counters across sleep (owner to sleep the Mac once; compare before/after)
+- [x] `nettop`: streaming costs ~140 % of a core → one-shot `-L 1` per sample (~10 ms). Totals cover only open connections → track per-connection rows, not per-process totals
+- [x] CoreWLAN without Location permission: RSSI, noise, rate, channel/band/width, PHY, security work; SSID/BSSID/country nil
+- [x] Public IP: icanhazip v4/v6 hosts return the bare address + newline (~30 ms); without IPv6 the v6 host fails to resolve
+
+**N2 — Throughput core + menu bar graph**
+- [x] `DarwinNetworkReader` (per interface, `IFMIB_IFDATA` 64-bit) + `ThroughputTracker` (baseline keyed by interface name + index; counter resets, interface switches and re-attach, gaps > 15 s rebaseline) + tests, live test against `netstat -ib`
+- [x] Primary interface from SCDynamicStore (`PrimaryInterfaceMonitor`, change notifications, no polling)
+- [x] Up/down history ring buffers (same 60 s window as CPU); missing samples stored as `nil` and drawn as gaps, never 0
+- [x] `MenuBarRenderer`: mirrored graph (`ThroughputScale`: per-half peak, 16 KB/s floor) + fixed-width stacked rates; non-template image drawn with colours resolved for the menu bar appearance, redrawn on appearance change. Checked on the dark menu bar by screenshot
+- [x] Sample throughput while the popover is closed (needed for the graph); idle re-measured (Release, `ps` CPU time over 180 s): **0.46 %** vs 0.48 % before, 14 MB footprint. No added cost; still over the 0.3 % budget (M6)
+
+**N3 — Interfaces and addresses**
+- [x] Interface list (`InterfaceList.build`): kind and name (SystemConfiguration, cached until a new interface appears), local IPv4/IPv6 without link-local, router, DNS, per-interface rates + tests with fixtures from this Mac and live checks against `ipconfig getifaddr`. Link speed dropped: `ifi_baudrate` isn't a reliable link speed for Wi-Fi, and the Wi-Fi card shows the transmit rate instead
+- [x] Wi-Fi details via CoreWLAN (`WiFiDescription` names checked against the SDK header; unknown values → nil, shown as "—"): standard, band/channel/width, signal and noise (dBm), transmit rate, security. No network name (owner decision)
+- [x] Copy on click for every address, with a brief "Copied" confirmation
+
+**N4 — Public IP**
+- [x] `PublicAddressFetcher`: icanhazip IPv4 and IPv6 hosts in parallel, coalesced, cached 10 min per primary interface (a failure, e.g. no IPv6, retried after 1 min), 5 s timeout, response validated with `inet_pton`, offline → unavailable with the reason; requested only while the Network page shows + tests with a fake transport and one live request
+- [x] Show both in the Network section, copy on click
+
+**N5 — Apps using the network**
+- [x] `nettop` reader: one-shot `nettop -L 1 -n -x -J bytes_in,bytes_out` per sample while the Network page shows (streaming costs ~140 % CPU, see feasibility); CSV parser + tests on captured output
+- [x] Per-connection tracker (growth per connection key, new connections count in full, closed ones drop out) → per-process rates grouped by responsible app (reuse `ProcessTracker` grouping); Download / Upload ranking
+- [x] Format guard: unknown output → unavailable with the reason, never guessed (parser rejects any unexpected header, field count or number; live test parses the real output)
+
+**N6 — Network UI**
+- [x] Two-page popover (System | Network switch; always opens on System) and the Network page per the approved mockup
+- [x] Demand-driven sampling per page (`MetricsStore.visibleDetail`): nettop + interface details + public IP only on the Network page; SMC/IOReport/processes only on System
+- [x] Owner check of both pages by hand (2026-10-24): opens on System, no power spike after the EnergyTracker fix, address copy pastes correctly
+- [ ] Network chart in the Dashboard (M5) and network settings (graph on/off, units bits/bytes) in Settings (M5)
 
 ### D1 — Dashboard & Settings design (before M5)
 - [ ] HTML mockup of the Dashboard window (1 h / 24 h charts, diagnostics table)

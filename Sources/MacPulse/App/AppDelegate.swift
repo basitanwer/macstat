@@ -8,11 +8,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let machine = MachineInfo.current()
-        let store = MetricsStore(machine: machine, sampler: Sampler(
+        let sampler = Sampler(
             reader: DarwinSystemReader(), energyReader: IOReportEnergyReader(),
             privilegedPower: PowermetricsMonitor(), openSMC: { try SMCConnection() },
-            processReader: DarwinProcessReader(), coreKinds: machine.coreKinds
-        ))
+            processReader: DarwinProcessReader(),
+            networkReader: DarwinNetworkReader(), primaryInterface: PrimaryInterfaceMonitor(),
+            networkConfiguration: DarwinNetworkConfigurationReader(), networkTraffic: NettopReader(),
+            coreKinds: machine.coreKinds
+        )
+        let store = MetricsStore(
+            machine: machine, sampler: sampler,
+            publicAddressFetcher: PublicAddressFetcher(transport: URLSessionAddressTransport())
+        )
         statusItem = StatusItemController(store: store)
         store.start()
         self.store = store

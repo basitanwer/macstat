@@ -50,6 +50,11 @@ public struct DarwinProcessReader: ProcessReading {
         return ProcessScan(processes: processes, hiddenCount: hidden)
     }
 
+    public func responsiblePid(of pid: Int32) -> Int32 {
+        let responsible = responsiblePid?(pid) ?? pid
+        return responsible > 0 ? responsible : pid
+    }
+
     public func name(of pid: Int32) -> String? {
         var buffer = [CChar](repeating: 0, count: 64)
         guard proc_name(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }

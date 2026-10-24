@@ -51,6 +51,17 @@ public enum MetricFormat {
         bytes < 1_073_741_824 ? String(format: "%.0f MB", Double(bytes) / 1_048_576) : gigabytes(bytes)
     }
 
+    /// Network rate in decimal units (1 KB = 1,000 bytes), unlike the binary memory formats: KB/s below
+    /// 1 MB/s, one decimal below 10 MB/s. A little traffic reads "<1 KB/s", so it isn't mistaken for none.
+    public static func throughput(_ bytesPerSecond: Double) -> String {
+        let value = max(0, bytesPerSecond)
+        if value > 0, value < 500 { return "<1 KB/s" }
+        if value < 999_500 { return "\(Int((value / 1_000).rounded())) KB/s" }
+        if value < 9_950_000 { return String(format: "%.1f MB/s", value / 1_000_000) }
+        if value < 999_500_000 { return String(format: "%.0f MB/s", value / 1_000_000) }
+        return String(format: "%.1f GB/s", value / 1_000_000_000)
+    }
+
     public static func loadAverage(_ load: LoadAverage) -> String {
         String(format: "%.2f · %.2f · %.2f", load.one, load.five, load.fifteen)
     }

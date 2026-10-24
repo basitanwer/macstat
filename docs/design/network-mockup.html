@@ -1,0 +1,540 @@
+<title>MacPulse Network</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: same stage as menubar-mockup.html (menu bar + open popover), design notes below. Tokens copied from it, plus --down for download. */
+:root {
+  --page: #e9ebee;
+  --ink: #1d1d1f;
+  --ink-2: #6e6e73;
+  --ink-3: #a1a1a6;
+  --hair: rgba(0,0,0,.10);
+  --bar: rgba(246,246,248,.72);
+  --bar-ink: #1d1d1f;
+  --pop: rgba(244,244,246,.90);
+  --pop-edge: rgba(0,0,0,.14);
+  --well: rgba(0,0,0,.045);
+  --track: rgba(0,0,0,.08);
+  --accent: #007aff;
+  --ok: #28a745;
+  --warn: #e08600;
+  --crit: #e5342b;
+  --down: #e5342b;
+  --up: #1d1d1f;
+  --wall-a: #9fb7b3;
+  --wall-b: #d8c7a8;
+  --wall-c: #6f8f9a;
+  --sel: rgba(0,0,0,.10);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #141518; --ink: #f5f5f7; --ink-2: #a1a1a6; --ink-3: #6e6e73; --hair: rgba(255,255,255,.10);
+  --bar: rgba(30,30,34,.66); --bar-ink: #f5f5f7; --pop: rgba(38,38,42,.90); --pop-edge: rgba(255,255,255,.14);
+  --well: rgba(255,255,255,.05); --track: rgba(255,255,255,.10); --accent: #0a84ff; --ok: #32d74b; --warn: #ff9f0a; --crit: #ff453a;
+  --down: #ff453a; --up: #f5f5f7;
+  --wall-a: #2d3d3f; --wall-b: #4a4234; --wall-c: #1d2b33; --sel: rgba(255,255,255,.16);
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --page: #141518; --ink: #f5f5f7; --ink-2: #a1a1a6; --ink-3: #6e6e73; --hair: rgba(255,255,255,.10);
+  --bar: rgba(30,30,34,.66); --bar-ink: #f5f5f7; --pop: rgba(38,38,42,.90); --pop-edge: rgba(255,255,255,.14);
+  --well: rgba(255,255,255,.05); --track: rgba(255,255,255,.10); --accent: #0a84ff; --ok: #32d74b; --warn: #ff9f0a; --crit: #ff453a;
+  --down: #ff453a; --up: #f5f5f7;
+  --wall-a: #2d3d3f; --wall-b: #4a4234; --wall-c: #1d2b33; --sel: rgba(255,255,255,.16);
+  color-scheme: dark }
+
+body { background: var(--page); color: var(--ink); font-family: var(--font); font-size: 13px; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; }
+header.top h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.01em; text-wrap: balance; }
+header.top p { margin: 4px 0 0; color: var(--ink-2); max-width: 62ch; line-height: 1.45; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.seg { display: inline-flex; background: var(--track); border-radius: 7px; padding: 2px; gap: 2px; }
+.seg button { font: inherit; font-size: 12px; border: 0; background: transparent; color: var(--ink); padding: 4px 10px; border-radius: 5px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--pop); box-shadow: 0 1px 2px rgba(0,0,0,.18); font-weight: 600; }
+.seg button:focus-visible, .addr:focus-visible, .disc:focus-visible, .mp:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ctl-label { font-size: 11px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; margin-right: 6px; }
+
+/* Stage */
+.stage-scroll { overflow-x: auto; border-radius: 12px; }
+.stage { position: relative; min-width: 820px; height: 860px; border-radius: 12px; overflow: hidden;
+  background: radial-gradient(120% 90% at 15% 10%, var(--wall-b), transparent 60%), radial-gradient(90% 90% at 90% 80%, var(--wall-c), transparent 65%), var(--wall-a); }
+.menubar { position: absolute; inset: 0 0 auto; height: 26px; background: var(--bar); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 10px; color: var(--bar-ink); font-size: 13px; }
+.mb-left, .mb-right { display: flex; align-items: center; gap: 2px; height: 100%; }
+.mb-left span { padding: 0 9px; }
+.mb-left b { font-weight: 700; padding: 0 9px; }
+.mbi { height: 22px; display: inline-flex; align-items: center; padding: 0 7px; border-radius: 5px; gap: 5px; }
+.mbi svg { display: block; }
+.mp { cursor: pointer; border: 0; font: inherit; color: inherit; background: transparent; }
+.mp.open { background: var(--sel); }
+
+.mb-group { display: inline-flex; align-items: center; gap: 7px; }
+.v-cores { display: inline-flex; align-items: stretch; gap: 1.5px; height: 15px; }
+.v-cores i { width: 2.5px; border-radius: .5px; background: linear-gradient(to top, var(--bar-ink) var(--h), color-mix(in srgb, var(--bar-ink) 18%, transparent) var(--h)); }
+.v-cores i.e { background: linear-gradient(to top, color-mix(in srgb, var(--bar-ink) 55%, transparent) var(--h), color-mix(in srgb, var(--bar-ink) 18%, transparent) var(--h)); }
+.v-cores .gap { width: 3px; background: none; }
+.v-pie { width: 15px; height: 15px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--bar-ink);
+  background: conic-gradient(var(--bar-ink) var(--p), color-mix(in srgb, var(--bar-ink) 14%, transparent) 0); }
+
+/* Fixed width so the item doesn't shift as rates change; right-aligned digits. */
+.v-rates { display: inline-grid; line-height: 1; gap: 1px; font-size: 9px; font-weight: 600; font-variant-numeric: tabular-nums; width: 6.2em; text-align: left; }
+.v-rates span { white-space: nowrap; }
+.v-rates i { font-style: normal; display: inline-block; width: 1.05em; }
+.v-rates .dn i { color: var(--down); }
+
+/* Zoomed menu bar item, so the 18 pt graph can be judged */
+.zoom { display: grid; gap: 12px; }
+.zoom figure { margin: 0; border-radius: 12px; padding: 22px 20px 14px; display: grid; gap: 10px; justify-items: center; overflow: hidden; }
+.zoom figure.light { background: #f2f2f4; color: #1d1d1f; --z-ink: #1d1d1f; --z-down: #e5342b; }
+.zoom figure.dark { background: #2a2a2e; color: #f5f5f7; --z-ink: #f5f5f7; --z-down: #ff453a; }
+.zoom figcaption { font-size: 11px; opacity: .7; text-align: center; }
+@media (max-width: 760px) { .zoom .scaled { transform: scale(2) !important; height: 48px !important; } }
+.zoom .scaled { transform: scale(4); transform-origin: center; height: 92px; display: flex; align-items: center; color: var(--z-ink); --bar-ink: var(--z-ink); --up: var(--z-ink); --down: var(--z-down); }
+
+/* Popover */
+.popover { position: absolute; top: 34px; width: 340px; background: var(--pop); color: var(--ink);
+  backdrop-filter: blur(40px) saturate(1.8); -webkit-backdrop-filter: blur(40px) saturate(1.8);
+  border-radius: 12px; border: .5px solid var(--pop-edge); box-shadow: 0 18px 48px rgba(0,0,0,.28), 0 2px 6px rgba(0,0,0,.12);
+  padding: 12px 0 8px; display: grid; gap: 2px; }
+.sec { padding: 8px 14px; display: grid; gap: 7px; }
+.sec + .sec { border-top: .5px solid var(--hair); }
+.sec-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sec-h h3 { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
+.sec-h .aside { font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pop-head { display: flex; justify-content: space-between; align-items: center; padding: 0 14px 6px; }
+.pop-head .name { font-weight: 650; font-size: 13px; }
+.pop-head .sub { color: var(--ink-2); font-size: 11px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px;
+  background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.collapsed { padding: 7px 14px; display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-3); border-top: .5px solid var(--hair); }
+.collapsed b { font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+
+/* Network section */
+.rates { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
+.rate-pair { display: grid; gap: 3px; }
+.rate { font-size: 19px; font-weight: 600; letter-spacing: -.01em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rate small { font-size: 12px; font-weight: 500; color: var(--ink-2); margin-left: 2px; }
+.rate .arrow { font-size: 12px; margin-right: 4px; display: inline-block; width: 10px; }
+.rate.up .arrow { color: var(--up); }
+.rate.down .arrow { color: var(--down); }
+.spark { width: 100%; height: 44px; display: block; }
+.spark-cap { display: flex; justify-content: space-between; font-size: 10px; color: var(--ink-3); margin-top: -3px; font-variant-numeric: tabular-nums; }
+
+.iface { background: var(--well); border-radius: 8px; padding: 7px 9px; display: grid; gap: 3px; }
+.iface-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; }
+.iface-h b { font-weight: 600; }
+.iface-h .st { font-size: 10.5px; color: var(--ink-2); }
+.kv { display: grid; grid-template-columns: 74px 1fr; gap: 1px 8px; font-size: 11px; }
+.kv dt { color: var(--ink-2); }
+.kv dd { margin: 0; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+.bars { display: inline-flex; gap: 1.5px; align-items: end; height: 9px; margin-right: 4px; vertical-align: -1px; }
+.bars i { width: 2.5px; border-radius: .5px; background: var(--ink); }
+.bars i.off { background: var(--track); }
+
+.addrs { display: grid; gap: 1px; }
+.addr { display: grid; grid-template-columns: 74px 1fr auto; gap: 8px; align-items: center; font: inherit; font-size: 12px; text-align: left;
+  border: 0; background: transparent; color: var(--ink); padding: 3px 6px; margin: 0 -6px; border-radius: 5px; cursor: pointer; }
+.addr:hover { background: var(--sel); }
+.addr .lab { color: var(--ink-2); }
+.addr .ip { font-family: var(--mono); font-size: 11px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.addr .hint { font-size: 10px; color: var(--ink-3); }
+.addr.copied .hint { color: var(--ok); font-weight: 600; }
+.addr.na { cursor: help; }
+.addr.na .ip { font-family: var(--font); color: var(--ink-3); }
+.addr.na:hover { background: transparent; }
+.disc { font: inherit; font-size: 11px; color: var(--ink-2); background: transparent; border: 0; padding: 0; cursor: pointer; justify-self: start; display: inline-flex; gap: 4px; align-items: center; }
+.disc .chev { display: inline-block; transition: transform .15s; font-size: 9px; }
+.disc[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.others { display: grid; gap: 6px; }
+
+/* Top apps */
+.procs { display: grid; gap: 4px; }
+.proc { display: grid; grid-template-columns: 16px 1fr auto; gap: 8px; align-items: center; font-size: 12px; }
+.proc .ic { width: 16px; height: 16px; border-radius: 4px; background: var(--c); }
+.proc .pv { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; }
+.proc .pv .sub { color: var(--ink-3); font-size: 10.5px; margin-left: 6px; }
+.proc .pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-seg .seg button { font-size: 11px; padding: 2px 7px; }
+.note-sm { font-size: 10.5px; color: var(--ink-3); }
+
+.foot { display: flex; justify-content: space-between; padding: 8px 14px 2px; border-top: .5px solid var(--hair); }
+.foot button { font: inherit; font-size: 12px; background: transparent; border: 0; color: var(--ink); padding: 3px 6px; border-radius: 5px; }
+.foot .quit { color: var(--ink-2); }
+
+/* System sections (as built today) */
+.hero { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: end; }
+.big { font-size: 28px; font-weight: 600; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.big small { font-size: 15px; font-weight: 500; color: var(--ink-2); margin-left: 1px; }
+.cpu-spark { width: 100%; height: 36px; display: block; }
+.row { display: grid; grid-template-columns: 74px 1fr 52px; align-items: center; gap: 8px; font-size: 12px; }
+.row .lab { color: var(--ink-2); }
+.row .val { text-align: right; font-variant-numeric: tabular-nums; }
+.meter { height: 5px; border-radius: 3px; background: var(--track); overflow: hidden; display: flex; }
+.meter i { display: block; height: 100%; }
+.cores { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; align-items: end; height: 22px; }
+.cores i { display: block; border-radius: 2px; background: var(--accent); min-height: 2px; }
+.cores i.e { background: color-mix(in srgb, var(--accent) 50%, var(--ink-3)); }
+.cores-cap { display: flex; justify-content: space-between; font-size: 10px; color: var(--ink-3); margin-top: -3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.legend span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; background: var(--c); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tile { background: var(--well); border-radius: 8px; padding: 7px 9px; display: grid; gap: 2px; }
+.tile .k { font-size: 10.5px; color: var(--ink-2); }
+.tile .v { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile .v small { font-size: 11px; color: var(--ink-2); font-weight: 500; }
+.tile .d { font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-2); }
+
+/* Page switch under the header */
+.pages { padding: 2px 14px 8px; }
+.pages .seg { display: grid; grid-template-columns: 1fr 1fr; }
+.pages .seg button { padding: 3px 0; }
+
+/* Screen-height markers on the stage */
+.screen-line { position: absolute; left: 0; right: 0; border-top: 1px dashed color-mix(in srgb, var(--crit) 70%, transparent); pointer-events: none; }
+.screen-line span { position: absolute; left: 10px; top: 3px; font-size: 10.5px; font-weight: 600; color: var(--ink); background: var(--pop); padding: 1px 6px; border-radius: 4px; }
+.net-part { border-radius: 3px; }
+.mp .hit { outline: 1px dashed color-mix(in srgb, var(--bar-ink) 35%, transparent); outline-offset: 1px; }
+
+/* Notes */
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 32px; }
+.note { min-width: 0; }
+.note h2 { margin: 0 0 6px; font-size: 13px; font-weight: 650; }
+.note p, .note li { color: var(--ink-2); line-height: 1.5; margin: 0; }
+.note ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.note code { font-family: var(--mono); font-size: 11.5px; color: var(--ink); }
+.sample { font-size: 11px; color: var(--ink-2); margin: 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>MacPulse network</h1>
+      <p>The menu bar gets a mirrored upload/download graph and rates after the CPU bars and memory pie. Proposal: the popover has two pages, System and Network. Click the CPU bars or pie to open System, click the network graph to open Network. "One long list" shows the alternative against real screen heights. Click an address to copy it; "State" shows how missing data looks.</p>
+    </div>
+    <div class="controls">
+      <div><span class="ctl-label">Popover</span>
+        <div class="seg" role="group" aria-label="Popover layout" id="layoutSeg">
+          <button type="button" data-l="pages" aria-pressed="true">Two pages (proposal)</button>
+          <button type="button" data-l="stack" aria-pressed="false">One long list</button>
+        </div>
+      </div>
+      <div><span class="ctl-label">State</span>
+        <div class="seg" role="group" aria-label="Network state" id="stateSeg">
+          <button type="button" data-s="online" aria-pressed="true">Online</button>
+          <button type="button" data-s="noipv6" aria-pressed="false">No IPv6</button>
+          <button type="button" data-s="offline" aria-pressed="false">Offline</button>
+        </div>
+      </div>
+      <div><span class="ctl-label">Look</span>
+        <div class="seg" role="group" aria-label="Appearance" id="themeSeg">
+          <button type="button" data-t="" aria-pressed="true">System</button>
+          <button type="button" data-t="light" aria-pressed="false">Light</button>
+          <button type="button" data-t="dark" aria-pressed="false">Dark</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="zoom" aria-label="Menu bar item at 4× zoom">
+    <figure class="light"><div class="scaled" id="zoomLight"></div><figcaption>Light menu bar, 4× zoom</figcaption></figure>
+    <figure class="dark"><div class="scaled" id="zoomDark"></div><figcaption>Dark menu bar, 4× zoom</figcaption></figure>
+  </div>
+
+  <div class="stage-scroll">
+    <div class="stage" id="stage">
+      <div class="menubar">
+        <div class="mb-left"><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span><span>Help</span></div>
+        <div class="mb-right">
+          <button type="button" class="mbi mp open" id="mpItem" aria-expanded="true" aria-label="MacPulse"></button>
+          <span class="mbi" aria-hidden="true"><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.2a10 10 0 0 1 14 0"/><path d="M4 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6.6 9.3a2.6 2.6 0 0 1 3.8 0"/></svg></span>
+          <span class="mbi" style="font-variant-numeric:tabular-nums">Sat 24 Oct&nbsp;&nbsp;14:52</span>
+        </div>
+      </div>
+
+      <div class="screen-line" id="line14" style="top:982px"><span>14″ MacBook Pro, default scaling: screen ends here (982 pt)</span></div>
+      <div class="screen-line" id="line16" style="top:1117px"><span>16″ MacBook Pro, default scaling: screen ends here (1117 pt)</span></div>
+      <div class="popover" id="popover" role="dialog" aria-label="MacPulse"></div>
+    </div>
+  </div>
+
+  <p class="sample">Sample readings. The dashed lines in "One long list" mark where common screens end. The Wi-Fi details are this Mac's (802.11ax, channel 149). The public addresses are documentation placeholders, not yours.</p>
+
+  <div class="notes">
+    <div class="note">
+      <h2>Popover layout (proposal)</h2>
+      <ul>
+        <li><b>Two pages</b> under one header: System (CPU, memory, power, temperature, top apps, as today) and Network.</li>
+        <li>The part of the menu bar item you click picks the page. Clicking it again closes the popover. The switch under the header changes pages without closing.</li>
+        <li>Each page stays about 700 pt tall. One long list is about 1,080 pt, past the bottom of a 14″ screen and close to it on a 16″.</li>
+        <li>Cheaper: <code>nettop</code> and the public IP lookup run only while the Network page shows; IOReport, SMC and process sampling only while System shows.</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h2>Menu bar graph</h2>
+      <ul>
+        <li>About 28 pt wide, the last 30 samples (60 s at 2 s refresh), one column per sample.</li>
+        <li><b>Upload</b> rises from the centre line in the menu bar's text colour (white on a dark menu bar, black on a light one, since white disappears there).</li>
+        <li><b>Download</b> hangs below the line in red; its peaks point down.</li>
+        <li><b>Rates</b> beside the graph: upload over download, in the same colours. Fixed width (about 36 pt) so the menu bar doesn't shift as numbers change; KB/s below 1 MB/s, then MB/s. Offline shows "—".</li>
+        <li>Each half scales to its own peak over the window, with a 16 KB/s floor so background chatter stays a flat line.</li>
+        <li>The item is no longer a template image, because template images are single-colour. It redraws when the menu bar switches between light and dark.</li>
+        <li>Fed by one <code>sysctl</code> per sample, the only network cost while the popover is closed.</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h2>Network section</h2>
+      <ul>
+        <li>Current download and upload for the primary interface, with the same mirrored graph at 60 s.</li>
+        <li>Primary interface card: Wi-Fi shows standard, band, channel, width, signal/noise bars, rate. No network name (no Location permission).</li>
+        <li>Addresses: local IPv4/IPv6, router, DNS, then public IPv4/IPv6. Click any row to copy it; the hint changes to "Copied".</li>
+        <li>"Show interfaces" lists every other active interface (Ethernet, Thunderbolt Bridge, VPN) with its address and current rates.</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h2>Public IP and apps</h2>
+      <ul>
+        <li>Fetched from <code>ipv4.icanhazip.com</code> and <code>ipv6.icanhazip.com</code> when the popover opens, kept 10 min, refetched when the primary interface changes. Never fetched while the popover is closed.</li>
+        <li>Failure shows "—" with the reason on hover: offline, no IPv6 route, timeout.</li>
+        <li>Apps using the network: per-app download rate with upload beside it (sortable), from <code>nettop</code>, grouped by responsible app like Top apps. Runs only while the Network page is showing.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const cores = [41,35,30,28,22,19,12,9, 18,14,11,16];
+  const cpu = [14,16,15,19,22,18,17,25,31,28,22,19,18,21,24,27,23,20,18,17,19,22,26,30,34,29,25,22,20,23];
+  // KB/s, oldest first
+  const down = [12,10,8,40,220,880,1400,3100,3600,2900,1200,400,90,30,20,14,10,60,340,1800,3300,3500,2400,800,220,80,40,600,2100,3480];
+  const up   = [4,3,3,8,22,40,60,90,120,85,40,18,6,4,3,3,3,10,30,70,110,140,90,40,12,6,4,30,80,118];
+  const ui = { state: 'online', layout: 'pages', page: 'system', procTab: 'cpu', netSort: 'down', showOthers: false, showSensors: false, copied: null };
+
+  const fmt = kb => kb >= 1000 ? [(kb / 1000).toFixed(kb >= 10000 ? 0 : 1), 'MB/s'] : [Math.round(kb), 'KB/s'];
+  const off = () => ui.state === 'offline';
+
+  // Mirrored graph: upload above the centre line, download below it. Each half scales to its own peak, floor 16 KB/s.
+  function mirrored(w, h, n, cls) {
+    const u = up.slice(-n), d = down.slice(-n);
+    const mid = h / 2, half = mid - .5;
+    const su = Math.max(16, ...u), sd = Math.max(16, ...d);
+    const step = w / n;
+    let upBars = '', downBars = '';
+    for (let i = 0; i < n; i++) {
+      const x = (i * step).toFixed(2), bw = Math.max(.6, step - (cls === 'mb' ? .35 : .5)).toFixed(2);
+      const hu = off() ? 0 : Math.max(.5, (u[i] / su) * half);
+      const hd = off() ? 0 : Math.max(.5, (d[i] / sd) * half);
+      upBars += `<rect x="${x}" y="${(mid - hu).toFixed(2)}" width="${bw}" height="${hu.toFixed(2)}"/>`;
+      downBars += `<rect x="${x}" y="${mid}" width="${bw}" height="${hd.toFixed(2)}"/>`;
+    }
+    const line = cls === 'mb'
+      ? `<rect x="0" y="${mid - .25}" width="${w}" height=".5" fill="currentColor" opacity=".35"/>`
+      : `<line x1="0" y1="${mid}" x2="${w}" y2="${mid}" stroke="var(--hair)" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    return `<g fill="var(--up)">${upBars}</g><g fill="var(--down)">${downBars}</g>${line}`;
+  }
+
+  // Menu bar item. In the two-page layout each half is a click target: system part → System, network part → Network.
+  function menuItem(hit) {
+    const bar = (v, i) => `<i class="${i >= 8 ? 'e' : ''}" style="--h:${Math.max(6, v)}%"></i>`;
+    const coresHTML = `<span class="v-cores">` + cores.slice(0, 8).map(bar).join('') + '<i class="gap"></i>' + cores.slice(8).map((v, i) => bar(v, i + 8)).join('') + '</span>';
+    const d = fmt(down.at(-1)), u = fmt(up.at(-1));
+    const label = off() ? 'Network offline' : `Upload ${u.join(' ')}, download ${d.join(' ')}`;
+    const net = `<svg width="28" height="18" viewBox="0 0 28 18" aria-label="${label}"><title>${label}</title>${mirrored(28, 18, 30, 'mb')}</svg>`;
+    const rates = off()
+      ? `<span class="v-rates" aria-hidden="true"><span><i>↑</i>—</span><span class="dn"><i>↓</i>—</span></span>`
+      : `<span class="v-rates" aria-hidden="true"><span><i>↑</i>${u.join(' ')}</span><span class="dn"><i>↓</i>${d.join(' ')}</span></span>`;
+    const sysCls = hit && ui.page === 'system' ? 'hit' : '', netCls = hit && ui.page === 'network' ? 'hit' : '';
+    return `<span class="mb-group"><span class="mb-group sys-part ${sysCls}">${coresHTML}<span class="v-pie" style="--p:61%"></span></span><span class="mb-group net-part ${netCls}" style="gap:4px">${net}${rates}</span></span>`;
+  }
+
+  // ---- System sections, as built today ----
+  function cpuSec() {
+    const step = 220 / (cpu.length - 1);
+    const pts = cpu.map((v, i) => [i * step, 36 - (v / 100) * 33 - 1.5]);
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    return `<section class="sec" aria-label="CPU">
+      <div class="sec-h"><h3>CPU</h3><span class="aside">load 2.41 · 2.08 · 1.95</span></div>
+      <div class="hero"><div class="big">${cpu.at(-1)}<small>%</small></div>
+        <svg class="cpu-spark" viewBox="0 0 220 36" preserveAspectRatio="none" aria-label="CPU, last 60 seconds">
+          <path d="${line} L 220 36 L 0 36 Z" fill="var(--accent)" opacity=".14"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>
+      <div class="cores">${cores.map((v, i) => `<i class="${i >= 8 ? 'e' : ''}" style="height:${Math.max(8, v)}%"></i>`).join('')}</div>
+      <div class="cores-cap"><span>Performance cores · 8</span><span>Efficiency · 4</span></div>
+      <div class="row"><span class="lab">User</span><div class="meter"><i style="width:15%;background:var(--accent)"></i></div><span class="val">15%</span></div>
+      <div class="row"><span class="lab">System</span><div class="meter"><i style="width:8%;background:var(--accent);opacity:.6"></i></div><span class="val">8%</span></div>
+    </section>`;
+  }
+  const memSec = () => `<section class="sec" aria-label="Memory">
+      <div class="sec-h"><h3>Memory</h3><span class="aside">pressure <b style="color:var(--ok);font-weight:600">normal</b></span></div>
+      <div class="big">19.6<small> / 32 GB</small></div>
+      <div class="meter" style="height:7px"><i style="width:36%;background:var(--accent)"></i><i style="width:17%;background:var(--warn)"></i><i style="width:8%;background:#af52de"></i></div>
+      <div class="legend"><span style="--c:var(--accent)">App 11.5 GB</span><span style="--c:var(--warn)">Wired 5.4 GB</span><span style="--c:#af52de">Compressed 2.7 GB</span></div>
+      <div class="note-sm muted" style="font-size:11px;color:var(--ink-2)">Swap 0.9 GB · Cached files 6.1 GB</div>
+    </section>`;
+  const powRow = (l, w, v) => `<div class="row"><span class="lab">${l}</span><div class="meter"><i style="width:${w}%;background:var(--accent)"></i></div><span class="val">${v}</span></div>`;
+  const powSec = () => `<section class="sec" aria-label="Power">
+      <div class="sec-h"><h3>Power</h3><span class="aside">chip 2.8 W</span></div>
+      ${powRow('CPU', 5, '2.1 W')}${powRow('GPU', 1, '0.4 W')}${powRow('Memory', 1, '0.3 W')}${powRow('Neural Eng.', 0, '0.0 W')}
+    </section>`;
+  const tempSec = () => `<section class="sec" aria-label="Temperature and fans">
+      <div class="sec-h"><h3>Temperature &amp; fans</h3></div>
+      <div class="grid2">
+        <div class="tile"><span class="k">Chip</span><span class="v">47°<small> avg</small></span><span class="d">P-cores idle</span></div>
+        <div class="tile"><span class="k">GPU</span><span class="v">45°<small> avg</small></span><span class="d">hottest 49° · 16 sensors</span></div>
+        <div class="tile"><span class="k">Fan 1</span><span class="v muted">Off</span><span class="d">1,350 – 5,349 rpm</span></div>
+        <div class="tile"><span class="k">Fan 2</span><span class="v muted">Off</span><span class="d">1,458 – 5,777 rpm</span></div>
+      </div>
+      <span class="disc"><span class="chev">▶</span>Show sensors</span>
+    </section>`;
+
+  // ---- Network ----
+  const sigBars = n => `<span class="bars" aria-hidden="true">${[3,5,7,9].map((h, i) => `<i class="${i < n ? '' : 'off'}" style="height:${h}px"></i>`).join('')}</span>`;
+  function addr(label, ip, reason) {
+    if (!ip) return `<button type="button" class="addr na" title="${reason}" aria-label="${label}: unavailable, ${reason}"><span class="lab">${label}</span><span class="ip">—</span><span class="hint"></span></button>`;
+    const copied = ui.copied === ip;
+    return `<button type="button" class="addr ${copied ? 'copied' : ''}" data-ip="${ip}" title="Click to copy"><span class="lab">${label}</span><span class="ip">${ip}</span><span class="hint">${copied ? 'Copied' : 'Copy'}</span></button>`;
+  }
+  function netSec() {
+    const d = off() ? null : fmt(down.at(-1)), u = off() ? null : fmt(up.at(-1));
+    const rate = (cls, arrow, v) => v
+      ? `<div class="rate ${cls}"><span class="arrow">${arrow}</span>${v[0]}<small>${v[1]}</small></div>`
+      : `<div class="rate ${cls}" title="No active network interface"><span class="arrow">${arrow}</span><span style="color:var(--ink-3)">—</span></div>`;
+    const iface = off()
+      ? `<div class="iface"><div class="iface-h"><b>Not connected</b><span class="st">Wi-Fi on · no network</span></div></div>`
+      : `<div class="iface"><div class="iface-h"><b>Wi-Fi</b><span class="st">en0 · primary</span></div>
+          <dl class="kv"><dt>Standard</dt><dd>802.11ax (Wi-Fi 6) · 5 GHz · ch 149 · 40 MHz</dd>
+            <dt>Signal</dt><dd>${sigBars(4)}−49 dBm · noise −98 dBm</dd><dt>Rate</dt><dd>516 Mbps</dd></dl></div>`;
+    const noV6 = ui.state === 'noipv6';
+    const addrs = off()
+      ? addr('Local IPv4', null, 'Not connected') + addr('Public IPv4', null, 'Offline: the request to ipv4.icanhazip.com failed')
+      : addr('Local IPv4', '192.168.18.24') +
+        (noV6 ? addr('Local IPv6', null, 'No IPv6 address on en0') : addr('Local IPv6', 'fd12:3456:789a::1c2b:44ff:fe10:9a3e')) +
+        addr('Router', '192.168.18.1') + addr('DNS', '192.168.18.1') + addr('Public IPv4', '203.0.113.47') +
+        (noV6 ? addr('Public IPv6', null, 'No IPv6 route on this network') : addr('Public IPv6', '2001:db8:4f2a:1100::5e'));
+    const others = `<div class="others">
+        <div class="iface"><div class="iface-h"><b>Ethernet</b><span class="st">en5 · 1 Gbps</span></div>
+          <dl class="kv"><dt>IPv4</dt><dd>192.168.18.31</dd><dt>Traffic</dt><dd>↑ 1 KB/s · <span style="color:var(--down)">↓</span> 4 KB/s</dd></dl></div>
+        <div class="iface"><div class="iface-h"><b>VPN</b><span class="st">utun4 · Tailscale</span></div>
+          <dl class="kv"><dt>IPv4</dt><dd>100.101.7.12</dd><dt>Traffic</dt><dd>↑ 0 KB/s · <span style="color:var(--down)">↓</span> 0 KB/s</dd></dl></div>
+        <div class="note-sm">Thunderbolt Bridge, inactive</div></div>`;
+    return `<section class="sec" aria-label="Network">
+      <div class="sec-h"><h3>Network</h3><span class="aside">${off() ? 'offline' : 'Wi-Fi · en0'}</span></div>
+      <div class="rates"><div class="rate-pair">${rate('up', '↑', u)}${rate('down', '↓', d)}</div>
+        <svg class="spark" viewBox="0 0 220 44" preserveAspectRatio="none" aria-label="Upload and download, last 60 seconds">${mirrored(220, 44, 30, 'pop')}</svg></div>
+      <div class="spark-cap"><span>↑ upload · ↓ download · 60 s</span><span>peak ↓ ${fmt(Math.max(...down)).join(' ')}</span></div>
+      ${iface}
+      <div class="addrs">${addrs}</div>
+      ${off() ? '' : `<button type="button" class="disc" aria-expanded="${ui.showOthers}" data-act="others"><span class="chev">▶</span>${ui.showOthers ? 'Hide interfaces' : 'Show interfaces (3)'}</button>${ui.showOthers ? others : ''}`}
+    </section>`;
+  }
+
+  // ---- Apps ----
+  const apps = {
+    net: [['Safari','#34aadc',2900,41],['Spotify','#1db954',320,2],['Dropbox','#0061fe',180,64],['Ghostty','#555a64',22,9],['mDNSResponder','#8e8e93',3,1]],
+    cpu: [['Xcode','#4a90d9','38.2%'],['Safari','#34aadc','7.9%'],['Claude','#d97757','5.1%'],['Spotify','#1db954','2.3%'],['MacPulse','#30b0a0','0.2%']],
+    mem: [['Xcode','#4a90d9','4.8 GB'],['Safari','#34aadc','2.6 GB'],['Claude','#d97757','1.1 GB'],['Spotify','#1db954','0.6 GB'],['MacPulse','#30b0a0','28 MB']],
+    pow: [['Xcode','#4a90d9','3.1 W'],['Safari','#34aadc','0.8 W'],['Claude','#d97757','0.4 W'],['Spotify','#1db954','0.2 W'],['MacPulse','#30b0a0','0.0 W']]
+  };
+  const appRow = (p, val) => `<div class="proc"><span class="ic" style="--c:${p[1]}"></span><span class="pn">${p[0]}</span><span class="pv">${val}</span></div>`;
+  function netRows() {
+    if (off()) return '<div class="note-sm">No traffic</div>';
+    const rows = [...apps.net].sort((a, b) => ui.netSort === 'down' ? b[2] - a[2] : b[3] - a[3]);
+    return rows.map(p => appRow(p, ui.netSort === 'down'
+      ? `<span style="color:var(--down)">↓</span> ${fmt(p[2]).join(' ')}<span class="sub">↑ ${fmt(p[3]).join(' ')}</span>`
+      : `↑ ${fmt(p[3]).join(' ')}<span class="sub">↓ ${fmt(p[2]).join(' ')}</span>`)).join('');
+  }
+  const seg = (act, items, cur) => `<span class="mini-seg"><span class="seg" role="group">${items.map(([k, l]) => `<button type="button" data-act="${act}" data-v="${k}" aria-pressed="${k === cur}">${l}</button>`).join('')}</span></span>`;
+  function topAppsSec(withNet) {
+    const tabs = [['cpu','CPU'],['mem','Memory'],['pow','Power']].concat(withNet ? [['net','Network']] : []);
+    const tab = !withNet && ui.procTab === 'net' ? 'cpu' : ui.procTab;
+    const body = tab === 'net' ? netRows() : apps[tab].map(p => appRow(p, p[2])).join('');
+    const note = tab === 'net' ? 'Download rate, upload beside it. From nettop.' : '47 system processes not shown (they need admin access)';
+    return `<section class="sec" aria-label="Top apps"><div class="sec-h"><h3>Top apps</h3>${seg('tab', tabs, tab)}</div>
+      <div class="procs">${body}</div><div class="note-sm">${note}</div></section>`;
+  }
+  const netAppsSec = () => `<section class="sec" aria-label="Apps using the network">
+      <div class="sec-h"><h3>Apps using the network</h3>${seg('netsort', [['down','Download'],['up','Upload']], ui.netSort)}</div>
+      <div class="procs">${netRows()}</div><div class="note-sm">From nettop, grouped by app. Runs only while this page is showing.</div></section>`;
+
+  function popover() {
+    const head = `<div class="pop-head"><div><div class="name">MacPulse</div><div class="sub">M2 Pro · 32 GB · up 3 d 4 h</div></div><span class="pill">Nominal</span></div>`;
+    const foot = `<div class="foot"><button type="button" tabindex="-1">Dashboard…</button><button type="button" tabindex="-1">Settings…</button><button type="button" tabindex="-1" class="quit">Quit</button></div>`;
+    if (ui.layout === 'stack') return head + cpuSec() + memSec() + powSec() + tempSec() + netSec() + topAppsSec(true) + foot;
+    const sw = `<div class="pages"><span class="seg" role="group" aria-label="Page">${[['system','System'],['network','Network']].map(([k, l]) => `<button type="button" data-act="page" data-v="${k}" aria-pressed="${ui.page === k}">${l}</button>`).join('')}</span></div>`;
+    const body = ui.page === 'system' ? cpuSec() + memSec() + powSec() + tempSec() + topAppsSec(false) : netSec() + netAppsSec();
+    return head + sw + body + foot;
+  }
+
+  function placePopover() {
+    const item = $('#mpItem'), stage = $('#stage'), pop = $('#popover');
+    const ir = item.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    const center = ir.left - sr.left + ir.width / 2;
+    pop.style.left = Math.min(Math.max(8, center - 170), sr.width - 348) + 'px';
+    stage.style.height = Math.max(ui.layout === 'stack' ? 1140 : 0, pop.offsetTop + pop.offsetHeight + 40) + 'px';
+    $('#line14').hidden = $('#line16').hidden = ui.layout !== 'stack';
+  }
+  function render() {
+    $('#mpItem').innerHTML = menuItem(ui.layout === 'pages' && !$('#popover').hidden);
+    $('#zoomLight').innerHTML = menuItem(false); $('#zoomDark').innerHTML = menuItem(false);
+    if (!$('#popover').hidden) $('#popover').innerHTML = popover();
+    placePopover();
+  }
+
+  function topSeg(id, attr, fn) {
+    const el = $(id);
+    el.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      fn(b.dataset[attr]); render();
+    });
+  }
+  topSeg('#layoutSeg', 'l', l => { ui.layout = l; });
+  topSeg('#stateSeg', 's', s => { ui.state = s; });
+  topSeg('#themeSeg', 't', t => { t ? document.documentElement.setAttribute('data-theme', t) : document.documentElement.removeAttribute('data-theme'); });
+
+  $('#popover').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'page') ui.page = b.dataset.v;
+    else if (act === 'tab') ui.procTab = b.dataset.v;
+    else if (act === 'netsort') ui.netSort = b.dataset.v;
+    else if (act === 'others') ui.showOthers = !ui.showOthers;
+    else if (b.dataset.ip) {
+      const ip = b.dataset.ip;
+      const done = () => { ui.copied = ip; render(); setTimeout(() => { if (ui.copied === ip) { ui.copied = null; render(); } }, 1200); };
+      try { navigator.clipboard.writeText(ip).then(done, done); } catch { done(); }
+      return;
+    } else return;
+    render();
+  });
+
+  // Clicking the item: in the two-page layout, the part clicked picks the page; clicking the open page's part closes it.
+  $('#mpItem').addEventListener('click', e => {
+    const pop = $('#popover');
+    const target = ui.layout === 'pages' ? (e.target.closest('.net-part') ? 'network' : 'system') : ui.page;
+    if (!pop.hidden && (ui.layout === 'stack' || target === ui.page)) { pop.hidden = true; }
+    else { pop.hidden = false; ui.page = target; }
+    $('#mpItem').classList.toggle('open', !pop.hidden); $('#mpItem').setAttribute('aria-expanded', String(!pop.hidden));
+    render();
+  });
+
+  render();
+  window.addEventListener('resize', placePopover);
+
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    setInterval(() => {
+      const ld = down.at(-1), lu = up.at(-1);
+      down.push(Math.max(6, Math.min(4200, Math.round(ld * (0.55 + Math.random() * 0.9) + (Math.random() < .15 ? 1500 : 0)))));
+      up.push(Math.max(2, Math.min(180, Math.round(lu * (0.55 + Math.random() * 0.9) + (Math.random() < .15 ? 50 : 0)))));
+      down.shift(); up.shift();
+      cpu.push(Math.max(8, Math.min(60, Math.round(cpu.at(-1) + (Math.random() - .5) * 8)))); cpu.shift();
+      for (let i = 0; i < cores.length; i++) cores[i] = Math.max(3, Math.min(90, Math.round(cores[i] + (Math.random() - .5) * 10)));
+      render();
+    }, 2000);
+  }
+})();
+</script>

@@ -1,4 +1,3 @@
-import AppKit
 import MacPulseCore
 import SwiftUI
 
@@ -22,7 +21,11 @@ struct ProcessesSection: View {
                     Text("Nothing busy right now").font(.system(size: 12)).foregroundStyle(.tertiary)
                 } else {
                     VStack(spacing: 4) {
-                        ForEach(rows, id: \.pid) { ProcessRow(process: $0, value: value($0)) }
+                        ForEach(rows, id: \.pid) { process in
+                            AppRow(pid: process.pid, name: process.name, processCount: process.processCount) {
+                                Text(value(process)).foregroundStyle(.secondary)
+                            }
+                        }
                     }
                 }
                 if list.hiddenCount > 0 {
@@ -62,31 +65,5 @@ struct ProcessesSection: View {
         case .memory: MetricFormat.bytes(process.memoryBytes)
         case .power: MetricFormat.watts(process.watts)
         }
-    }
-}
-
-private struct ProcessRow: View {
-    let process: ProcessUsage
-    let value: String
-
-    var body: some View {
-        // Only the five visible rows look up their app; NSRunningApplication returns nil for non-app processes.
-        let app = NSRunningApplication(processIdentifier: process.pid)
-        HStack(spacing: 8) {
-            Group {
-                if let icon = app?.icon {
-                    Image(nsImage: icon).resizable()
-                } else {
-                    Image(systemName: "gearshape").resizable().scaledToFit().padding(1).foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 16, height: 16)
-            Text(app?.localizedName ?? process.name).lineLimit(1).truncationMode(.middle)
-            Spacer(minLength: 8)
-            Text(value).monospacedDigit().foregroundStyle(.secondary)
-        }
-        .font(.system(size: 12))
-        .help(process.processCount == 1 ? "\(process.name) · pid \(process.pid)" : "\(process.name) and \(process.processCount - 1) helper processes")
-        .accessibilityElement(children: .combine)
     }
 }

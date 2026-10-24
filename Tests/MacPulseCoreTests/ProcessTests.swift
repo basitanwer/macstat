@@ -198,6 +198,7 @@ struct SamplerProcessTests {
             nameLookups += 1
             return pid == 2 ? nil : "proc\(pid)"
         }
+        func responsiblePid(of pid: Int32) -> Int32 { pid }
     }
 
     @Test func namesTopProcessesAndSkipsOnesThatExited() async throws {

@@ -134,8 +134,8 @@ struct SamplerTests {
         let store = MetricsStore(machine: MachineInfo(chipName: nil, physicalMemory: nil, coreKinds: []),
                                  sampler: Sampler(reader: FakeReader(tickSamples: []), energyReader: nil, coreKinds: []))
         let load = CPULoad(user: 0.2, system: 0.1, perCore: [], performance: nil, efficiency: nil)
-        store.apply(SystemSnapshot(date: .now, cpu: .value(load), memory: .unavailable(reason: "x"), thermal: .nominal, power: .unavailable("x"), sensors: .unavailable("x"), processes: .unavailable(reason: "x"), loadAverage: nil, uptime: nil))
-        store.apply(SystemSnapshot(date: .now, cpu: .unavailable(reason: "x"), memory: .unavailable(reason: "x"), thermal: .nominal, power: .unavailable("x"), sensors: .unavailable("x"), processes: .unavailable(reason: "x"), loadAverage: nil, uptime: nil))
+        store.apply(SystemSnapshot(date: .now, cpu: .value(load), memory: .unavailable(reason: "x"), thermal: .nominal, power: .unavailable("x"), sensors: .unavailable("x"), processes: .unavailable(reason: "x"), network: .unavailable(reason: "x"), networkDetails: .unavailable(reason: "x"), networkApps: .unavailable(reason: "x"), loadAverage: nil, uptime: nil))
+        store.apply(SystemSnapshot(date: .now, cpu: .unavailable(reason: "x"), memory: .unavailable(reason: "x"), thermal: .nominal, power: .unavailable("x"), sensors: .unavailable("x"), processes: .unavailable(reason: "x"), network: .unavailable(reason: "x"), networkDetails: .unavailable(reason: "x"), networkApps: .unavailable(reason: "x"), loadAverage: nil, uptime: nil))
         #expect(store.cpuHistory.elements.count == 1)
         #expect(abs((store.cpuHistory.last ?? 0) - 0.3) < 1e-9)
     }
