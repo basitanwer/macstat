@@ -32,6 +32,7 @@ MacPulse is a working menu bar app. M0–M4 and the network feature (N0–N6, ex
 
 ## Facts that cost time to establish (macOS 27.0.1, M2 Pro)
 
+- **Interface counters across sleep:** verified: same index, no reset, exact match with `netstat` after wake.
 - **Interface counters:** `NET_RT_IFLIST2` and `getifaddrs` give unprivileged apps byte counts **truncated to 32 bits and rounded down to 1 KiB** (en0 read 2,031,131,648 = 6,326,099,577 mod 2³², rounded). `netstat` is exact only through the private entitlement `com.apple.private.network.statistics`. `sysctl` `net.link.generic.ifdata.<index>.general` (`IFMIB_IFDATA`) is exact 64-bit without admin rights.
 - **nettop:** streaming (`-L 0 -s 2`) costs **~140 % of a core**; one-shot `-L 1` ~10 ms. Per-process totals cover only *open* connections and fall when one closes (36.7 MB → 0), so `ConnectionTrafficTracker` tracks each connection; short transfers between samples are still missed. Format details (dots/spaces in names, empty counts for listeners, duplicate `udp4 *:*<->*:*`, `quic6`) are in feasibility and the parser tests. Unknown output → unavailable, never guessed.
 - **IOReport catch-up jump:** when powermetrics starts it wakes the frozen IOReport counters, which jump by everything accumulated while frozen. A baseline taken just before (opening the System page) turned that into 482 W. `EnergyTracker` now discards the first change after any baseline, so power appears one sample later (~4 s after the System page opens); GPU too, as the rule applies to every group.
@@ -59,10 +60,8 @@ MacPulse is a working menu bar app. M0–M4 and the network feature (N0–N6, ex
 
 ## Open items
 
-1. **N1 sleep check:** sleep the Mac once and compare `IFMIB_IFDATA` counters before/after. The trackers already rebaseline after a gap > 15 s.
-2. **N6 remainder:** network chart in the Dashboard and network settings (graph on/off, bits/bytes) are part of M5.
-3. **Not done, by choice:** Ethernet link speed (`ifi_baudrate` unverified without Ethernet); VPN shows "VPN", not the app name (would need the network service's name).
-4. **D1:** Dashboard and Settings HTML mockups, then **M5** (history, dashboard, settings, alerts, menu bar extras; 70 °C alert source: Chip average or sustained P-core average).
-5. **M6:** idle CPU → 0.3 % (try a layer-backed status item view instead of a new `NSImage` per sample), "—" coverage tests, README.
-6. **Owner check (from M3):** the expanded "Show sensors" list hasn't been seen.
-7. **Later:** fan control (full speed from 60 °C, only raise the minimum, thermal state overrides). First check whether SMC writes are accepted on 27.
+1. **N6 remainder:** network chart in the Dashboard and network settings (graph on/off, bits/bytes) are part of M5.
+2. **Not done, by choice:** Ethernet link speed (`ifi_baudrate` unverified without Ethernet); VPN shows "VPN", not the app name (would need the network service's name).
+3. **D1:** Dashboard and Settings HTML mockups, then **M5** (history, dashboard, settings, alerts, menu bar extras; 70 °C alert source: Chip average or sustained P-core average).
+4. **M6:** idle CPU → 0.3 % (try a layer-backed status item view instead of a new `NSImage` per sample), "—" coverage tests, README.
+5. **Later:** fan control (full speed from 60 °C, only raise the minimum, thermal state overrides). First check whether SMC writes are accepted on 27.

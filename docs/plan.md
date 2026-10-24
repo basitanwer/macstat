@@ -117,7 +117,7 @@ Key contracts:
 - [x] ~~HID temperature fallback~~ dropped: HID sensors don't track CPU load (see feasibility)
 - [x] Temperature & fans section (sampled only while the popover is open; CPU shows "—" while the performance cores are idle). Fans are "Fan 1/2": no `F0ID` key says which is left or right
 - [x] Chip tile showing the average (owner's choice; first built as hottest sensor), hottest underneath (owner chose it over a P-core-only CPU tile), threshold colours, expandable sensor list; `Te*` added as "other die sensors" (used for the hotspot, never labelled CPU)
-- [ ] Check the expanded sensor list by hand (the popover isn't reachable by accessibility scripting)
+- [x] Check the expanded sensor list by hand (owner confirmed 2026-10-24)
 - [ ] Optional temp/RPM in menu bar: M5, which must also turn on sensor sampling while the popover is closed (`includeSensors`)
 
 ### M4 — Processes
@@ -138,7 +138,7 @@ Key contracts:
 
 **N1 — Feasibility checks** (before code)
 - [x] Interface counters: `NET_RT_IFLIST2`/`getifaddrs` are truncated to 32 bits and rounded to 1 KiB for unprivileged apps on 27; `IFMIB_IFDATA` per interface is exact 64-bit (matches `netstat -ib`). Use that
-- [ ] Interface counters across sleep (owner to sleep the Mac once; compare before/after)
+- [x] Interface counters across sleep (2026-10-24, 102 s sleep plus a dark wake): en0 kept index 14, counters kept counting up and matched `netstat -ib` exactly after wake; menu bar resumed normal rates without a spike
 - [x] `nettop`: streaming costs ~140 % of a core → one-shot `-L 1` per sample (~10 ms). Totals cover only open connections → track per-connection rows, not per-process totals
 - [x] CoreWLAN without Location permission: RSSI, noise, rate, channel/band/width, PHY, security work; SSID/BSSID/country nil
 - [x] Public IP: icanhazip v4/v6 hosts return the bare address + newline (~30 ms); without IPv6 the v6 host fails to resolve
