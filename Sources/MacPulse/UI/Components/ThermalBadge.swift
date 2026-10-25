@@ -6,15 +6,15 @@ struct ThermalBadge: View {
     let level: ThermalLevel
 
     var body: some View {
+        // The dot and tint carry the state; coloured text was unreadable over the translucent popover.
         HStack(spacing: 5) {
-            Circle().frame(width: 6, height: 6)
-            Text(label)
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(label).foregroundStyle(.primary)
         }
         .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(color)
         .padding(.horizontal, 8)
         .padding(.vertical, 2)
-        .background(color.opacity(0.16), in: Capsule())
+        .background(color.opacity(0.22), in: Capsule())
         .help("macOS thermal state")
         .accessibilityLabel("Thermal state \(label)")
     }

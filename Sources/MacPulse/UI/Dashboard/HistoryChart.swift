@@ -41,9 +41,6 @@ struct HistoryChart: View {
                 RuleMark(y: .value(rule.label, rule.value))
                     .foregroundStyle(rule.color)
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    .annotation(position: .top, alignment: .trailing, spacing: 1) {
-                        Text(rule.label).font(.system(size: 9.5)).foregroundStyle(rule.color)
-                    }
             }
             ForEach(Array(lines.enumerated()), id: \.offset) { lineIndex, line in
                 ForEach(Array(line.track.segments.enumerated()), id: \.offset) { segmentIndex, segment in
@@ -59,6 +56,16 @@ struct HistoryChart: View {
                             .lineStyle(StrokeStyle(lineWidth: 1.5, lineJoin: .round))
                     }
                 }
+            }
+            // Labels go after the lines, on a backing, so a line passing the right edge can't hide them.
+            ForEach(rules, id: \.label) { rule in
+                RuleMark(y: .value(rule.label, rule.value))
+                    .foregroundStyle(.clear)
+                    .annotation(position: .top, alignment: .trailing, spacing: 1) {
+                        Text(rule.label).font(.system(size: 9.5)).foregroundStyle(rule.color)
+                            .padding(.horizontal, 2)
+                            .background(.background.opacity(0.85), in: RoundedRectangle(cornerRadius: 2))
+                    }
             }
             if let hover {
                 RuleMark(x: .value("Hover", hover)).foregroundStyle(.secondary.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1))

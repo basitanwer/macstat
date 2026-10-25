@@ -192,7 +192,8 @@ Key contracts:
 - [x] Right-click menu and popover footer: Dashboard…, Settings…
 - [x] Fixed: an on-screen sample followed moments later by a loop tick rated a tiny interval (a 16 W GPU spike; also the popover's extra history column). The loop now waits after a recent sample, and `EnergyTracker` ignores windows under 0.9 s
 - [x] UI checked from Debug-build screenshots (Settings tabs, Dashboard charts/diagnostics, popover pages, light and dark, menu bar styles); `DebugCommands` opens each surface on a distributed notification
-- [ ] Owner check of hover (crosshair, gap reasons) and of turning on an alert (permission prompt, a real notification)
+- [x] Owner check of hover (2026-10-25): crosshair on all six charts, tiles and headers follow, gap reason shown; sleep spans matched `pmset -g log`. Threshold labels now sit on a backing above the lines; the Fans tile says "stayed off" instead of "peak Off"
+- [ ] Owner check of turning on an alert (permission prompt, a real notification)
 - Overhead (Release, 2 s refresh, popover closed, 180 s, `ps`): 0.58–0.59 % CPU and 14–15 MB with history on (0.51 % before M5); chip temperature or fan extra +0.18 %; chip power extra +0.40 % plus powermetrics 1.7 %. Details in HANDOFF.md
 - [x] Dashboard-open cost: MacPulse 1.96 % + powermetrics 1.5 %, 78 MB (8.5 % / 108 MB before the chart caching)
 

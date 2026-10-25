@@ -92,7 +92,7 @@ struct DashboardChartsView: View, Equatable {
             SummaryTile(title: "Fans", value: fan?.map { $0 < 1 ? "Off" : MetricFormat.rpmDigits($0) }
                             ?? .unavailable(reason: "No fans reported"),
                         unit: fan?.value.map { $0 < 1 ? "" : " rpm" } ?? "",
-                        detail: "peak \(tracks.fans.first?.peak.map { $0 < 1 ? "Off" : MetricFormat.rpm($0) } ?? "—")"),
+                        detail: tracks.fans.first?.peak.map { $0 < 1 ? "stayed off" : "peak \(MetricFormat.rpm($0))" } ?? "peak —"),
         ]
     }
 

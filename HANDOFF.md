@@ -2,7 +2,7 @@
 
 ## Goal
 
-MacPulse is a native macOS menu bar system monitor for Apple Silicon (Swift 6, SwiftUI + AppKit, XcodeGen). **M0–M5 and the network feature are committed on `main`** (M5 in `e64f6ed`, its docs in `fb4dfe1`). The only open M5 item is the owner's hand check (below); **next job: M6** (idle CPU to the 0.3 % budget, "—" coverage tests, README).
+MacPulse is a native macOS menu bar system monitor for Apple Silicon (Swift 6, SwiftUI + AppKit, XcodeGen). **M0–M5 and the network feature are committed on `main`** (M5 in `e64f6ed`, its docs in `fb4dfe1`). The only open M5 items are the owner's alert and launch-at-login checks (below; hover passed 2026-10-25); **next job: M6** (idle CPU to the 0.3 % budget, "—" coverage tests, README).
 
 Read in this order: `CLAUDE.md`, this file, `docs/plan.md` (locked decisions table at the top, then the M5 list and M6), `docs/design/dashboard-mockup.html`, `docs/design/settings-mockup.html`.
 
@@ -117,7 +117,6 @@ The idle budget is 0.3 %; M6 should try a layer-backed status item view instead 
 ## Next steps
 
 1. **Owner checks by hand** (can't be scripted without input):
-   - Hover a Dashboard chart: the crosshair moves on every chart, tiles and readings follow, a hatched span shows its reason.
    - Turn on an alert: macOS asks for permission once; the Alerts tab shows "Allowed". To see a real notification, set the CPU alert to 50 % for 1 minute and run a build.
    - Turn on Launch at login **only from an installed copy**: `SMAppService.mainApp` registers whatever bundle is running, which today is `build/…/Release`.
 2. **M6:** idle CPU (layer-backed status item), "—" coverage tests, README with the overhead numbers.
