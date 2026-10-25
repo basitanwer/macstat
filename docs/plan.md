@@ -97,7 +97,7 @@ Key contracts:
 - [x] Popover UI: header, CPU section, memory section, sparkline component, footer
 - [x] Launch the app, inspect visually (light popover, dark menu bar), fix layout
 - [x] Check the popover in dark mode
-- [ ] Idle overhead is 0.5 % CPU (Release, 2 s, popover closed; 13 MB footprint, flat over 3 min; re-measured after M2 with power sampled only while the popover is open), above the 0.3 % budget. Cost is AppKit redrawing the status item image; try a layer-backed custom view in M6
+- [ ] Idle overhead is 0.5 % CPU (Release, 2 s, popover closed; 13 MB footprint, flat over 3 min; re-measured after M2 with power sampled only while the popover is open), above the 0.3 % budget. After M5 (history on): 0.58–0.59 %, 14–15 MB. Cost is AppKit redrawing the status item image; try a layer-backed custom view in M6
 
 ### M2 — Power (component-level)
 - [x] Re-verify IOReport on macOS 27: only `GPU Energy` still advances; CPU/ANE/DRAM counters frozen for unprivileged apps (see feasibility)
@@ -106,8 +106,8 @@ Key contracts:
 - [x] Power section in popover (no chip total unless every component is live); power sampled only while the popover is open (IOReport every 2 s cost +0.2 % CPU)
 - [x] Optional `powermetrics` source via sudo rule: parser, monitor (runs only while the popover is open, `sudo -n -l` check), per-component override, source tooltips, `docs/admin-power.md` + tests
 - [x] End-to-end check with the rule installed: live CPU power 2.1 W; powermetrics costs 1.9 % of a core while the popover is open and stops when it closes
-- [ ] Optional watts in the menu bar: moved to M5 with the other menu bar settings
-- [ ] `Provenance` type: deferred to the M5 diagnostics table, its first real consumer (popover uses a tooltip naming IOReport)
+- [x] Optional watts in the menu bar: the M5 "Chip power" extra (needs the admin rule; "—" otherwise)
+- [x] `Provenance` type: built in M5 for the Diagnostics table (popover still uses a tooltip naming IOReport)
 
 ### M3 — Temperatures & fans (read-only SMC)
 - [x] `SMCConnection` read-only (explicit 80-byte request with offsets verified by `offsetof`; checks the SMC `result` byte); no write method exists
@@ -119,7 +119,7 @@ Key contracts:
 - [x] Temperature & fans section (sampled only while the popover is open; CPU shows "—" while the performance cores are idle). Fans are "Fan 1/2": no `F0ID` key says which is left or right
 - [x] Chip tile showing the average (owner's choice; first built as hottest sensor), hottest underneath (owner chose it over a P-core-only CPU tile), threshold colours, expandable sensor list; `Te*` added as "other die sensors" (used for the hotspot, never labelled CPU)
 - [x] Check the expanded sensor list by hand (owner confirmed 2026-10-24)
-- [ ] Optional temp/RPM in menu bar: M5, which must also turn on sensor sampling while the popover is closed (`includeSensors`)
+- [x] Optional temp/RPM in menu bar: M5 extras, which add sensor sampling to every refresh while they are on
 
 ### M4 — Processes
 - [x] `DarwinProcessReader` + `ProcessTracker` (libproc; CPU from Mach-tick deltas keyed by pid + start time; physical footprint; per-process power) + tests, live check against `getrusage`
@@ -169,7 +169,7 @@ Key contracts:
 - [x] Two-page popover (System | Network switch; always opens on System) and the Network page per the approved mockup
 - [x] Demand-driven sampling per page (`MetricsStore.visibleDetail`): nettop + interface details + public IP only on the Network page; SMC/IOReport/processes only on System
 - [x] Owner check of both pages by hand (2026-10-24): opens on System, no power spike after the EnergyTracker fix, address copy pastes correctly
-- [ ] Network chart in the Dashboard (M5) and network settings (graph on/off, units bits/bytes) in Settings (M5)
+- [x] Network chart in the Dashboard (M5) and network settings (graph on/off, units bits/bytes) in Settings (M5)
 
 ### D1 — Dashboard & Settings design (before M5)
 - [x] HTML mockup of the Dashboard window (1 h / 24 h charts, diagnostics table) — `docs/design/dashboard-mockup.html`
@@ -177,10 +177,19 @@ Key contracts:
 - [x] Review with user and lock both (approved 2026-10-24; history once a minute while closed, temperature alert on the Chip average)
 
 ### M5 — Dashboard, settings, alerts
-- [ ] History downsampler (1 h raw, 24 h at 1 min averages) + tests
-- [ ] Dashboard window: CPU, memory, power, temperature charts (Swift Charts), diagnostics table with raw sensor keys and provenance
-- [ ] Settings: launch at login, menu bar metrics, units, refresh interval, appearance (`@AppStorage`)
-- [ ] Alert rules with hysteresis + cooldown + tests: CPU temp, thermal state, memory pressure, sustained CPU; UserNotifications (permission requested only when the user enables an alert)
+- [x] History downsampler (1 h raw, 24 h at 1 min averages) + tests: `History`, `HistoryPoint`, `MinuteAverage`; `MetricsStore.history` records every sample
+- [x] Background read once a minute (`SampleDetail.history`): SMC temperatures and fans plus power from its own continuous `EnergyTracker` (staleAfter 150 s), gated by "Keep 24-hour history while closed"; readings skipped because nothing shows them carry `Sampler.notSampledReason`
+- [x] Settings model (`AppSettings`, UserDefaults; an observable model rather than `@AppStorage` because the menu bar and sampling loop read it too) and the Settings window (General, Menu Bar, Alerts toolbar tabs), launch at login via `SMAppService.mainApp`, admin-rule status with the bundled `admin-power.md`
+- [x] Menu bar styles (P/E bars, Graph, Number, Hidden per part; at least one stays) and extras (chip temperature, fan 1, chip power), °F and Mbps; extras add their readings to every sample (`MenuBarOptions.sampleDetail`)
+- [x] Dashboard window: summary tiles, six charts (Swift Charts) with hatched gaps and their reasons (`ChartTrack`, ~360 buckets per range), shared hover crosshair; samples power and sensors while open; tracks rebuilt once per chart bucket, charts `Equatable`
+- [x] Diagnostics table with `Provenance` (Official / Undocumented / Derived / Third party) and "Copy as text"
+- [x] Alert rules with sustain, hysteresis (5 °C / 10 points) and a 10-minute cooldown + tests (`AlertRule`, `AlertMonitor`); UserNotifications, permission asked when the first alert is turned on; processes sampled only while a sustained alert is building, so the notification can name the busiest app
+- [x] Right-click menu and popover footer: Dashboard…, Settings…
+- [x] Fixed: an on-screen sample followed moments later by a loop tick rated a tiny interval (a 16 W GPU spike; also the popover's extra history column). The loop now waits after a recent sample, and `EnergyTracker` ignores windows under 0.9 s
+- [x] UI checked from Debug-build screenshots (Settings tabs, Dashboard charts/diagnostics, popover pages, light and dark, menu bar styles); `DebugCommands` opens each surface on a distributed notification
+- [ ] Owner check of hover (crosshair, gap reasons) and of turning on an alert (permission prompt, a real notification)
+- Overhead (Release, 2 s refresh, popover closed, 180 s, `ps`): 0.58–0.59 % CPU and 14–15 MB with history on (0.51 % before M5); chip temperature or fan extra +0.18 %; chip power extra +0.40 % plus powermetrics 1.7 %. Details in HANDOFF.md
+- [x] Dashboard-open cost: MacPulse 1.96 % + powermetrics 1.5 %, 78 MB (8.5 % / 108 MB before the chart caching)
 
 ### M6 — Hardening & docs
 - [ ] Measure the app's own CPU and RSS over 10 min idle; tune intervals to meet budget
