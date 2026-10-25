@@ -8,12 +8,18 @@ final class StatusItemController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
     private let store: MetricsStore
+    private let settings: AppSettings
+    private let openDashboard: () -> Void
+    private let openSettings: () -> Void
     private let navigation = PopoverNavigation()
     private var lastContent: MenuBarContent?
     private var appearanceObservation: NSKeyValueObservation?
 
-    init(store: MetricsStore) {
+    init(store: MetricsStore, settings: AppSettings, openDashboard: @escaping () -> Void, openSettings: @escaping () -> Void) {
         self.store = store
+        self.settings = settings
+        self.openDashboard = openDashboard
+        self.openSettings = openSettings
         super.init()
         configurePopover()
         configureButton()
@@ -43,13 +49,20 @@ final class StatusItemController: NSObject {
 
     /// The SwiftUI content exists only while the popover is open, so a hidden popover costs nothing.
     private func makePopoverContent() -> NSViewController {
-        let controller = NSHostingController(rootView: PopoverView(store: store, navigation: navigation, onQuit: { NSApp.terminate(nil) }))
+        let actions = PopoverFooter.Actions(
+            dashboard: { [weak self] in self?.closePopoverThen(self?.openDashboard) },
+            settings: { [weak self] in self?.closePopoverThen(self?.openSettings) },
+            quit: { NSApp.terminate(nil) }
+        )
+        let controller = NSHostingController(rootView: UnitsScope(settings: settings) {
+            PopoverView(store: store, navigation: navigation, actions: actions)
+        })
         controller.sizingOptions = .preferredContentSize
         return controller
     }
 
     private func refresh() {
-        let content = MenuBarContent(store: store)
+        let content = MenuBarContent(store: store, options: settings.menuBar, units: settings.units)
         guard content != lastContent, let button = statusItem.button else { return }
         lastContent = content
         button.image = MenuBarRenderer.image(for: content, palette: palette(for: button.effectiveAppearance))
@@ -77,23 +90,44 @@ final class StatusItemController: NSObject {
             popover.performClose(sender)
         } else {
             // Always opens on System (owner's choice); the switch under the header shows Network.
-            navigation.page = .system
-            popover.contentViewController = makePopoverContent()
-            popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
-            // Since macOS 14 activation is only a request and is often declined for a menu bar app, so also
-            // make the popover's own panel key: that's what lets Escape close it.
-            NSApp.activate()
-            popover.contentViewController?.view.window?.makeKey()
+            openPopover(on: .system)
         }
+    }
+
+    func openPopover(on page: PopoverPage) {
+        guard let button = statusItem.button else { return }
+        navigation.page = page
+        popover.appearance = settings.appearance.nsAppearance
+        popover.contentViewController = makePopoverContent()
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        // Since macOS 14 activation is only a request and is often declined for a menu bar app, so also
+        // make the popover's own panel key: that's what lets Escape close it.
+        NSApp.activate()
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    func closePopover() {
+        popover.performClose(nil)
+    }
+
+    private func closePopoverThen(_ action: (() -> Void)?) {
+        closePopover()
+        action?()
     }
 
     private func showMenu() {
         let menu = NSMenu()
+        menu.addItem(withTitle: "Dashboard…", action: #selector(showDashboard), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
+        menu.addItem(.separator())
         menu.addItem(withTitle: "Quit MacPulse", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
     }
+
+    @objc private func showDashboard() { openDashboard() }
+    @objc private func showSettings() { openSettings() }
 }
 
 extension StatusItemController: NSPopoverDelegate {

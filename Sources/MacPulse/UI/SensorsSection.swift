@@ -31,6 +31,7 @@ struct SensorsSection: View {
 }
 
 private struct ChipTile: View {
+    @Environment(\.units) private var units
     let chip: Reading<TemperatureSummary>
     let performanceCores: Reading<TemperatureSummary>
 
@@ -39,7 +40,7 @@ private struct ChipTile: View {
         case .value(let summary):
             Tile(
                 title: "Chip",
-                value: Text(MetricFormat.celsius(summary.average)).foregroundStyle(TemperatureLevel(celsius: summary.average).color)
+                value: Text(units.temperature(summary.average)).foregroundStyle(TemperatureLevel(celsius: summary.average).color)
                     + Text(" avg").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary),
                 detail: performanceCoresNote
             )
@@ -52,7 +53,7 @@ private struct ChipTile: View {
     private var performanceCoresNote: String {
         switch performanceCores {
         case .value(let summary):
-            "P-cores avg \(MetricFormat.celsius(summary.average)) · max \(MetricFormat.celsius(summary.maximum))"
+            "P-cores avg \(units.temperature(summary.average)) · max \(units.temperature(summary.maximum))"
         case .unavailable(let reason):
             reason == SensorReadings.performanceCoresIdleReason ? "P-cores idle" : "P-cores —"
         }
@@ -60,6 +61,7 @@ private struct ChipTile: View {
 }
 
 private struct GPUTile: View {
+    @Environment(\.units) private var units
     let reading: Reading<TemperatureSummary>
 
     var body: some View {
@@ -67,9 +69,9 @@ private struct GPUTile: View {
         case .value(let summary):
             Tile(
                 title: "GPU",
-                value: Text(MetricFormat.celsius(summary.average)).foregroundStyle(TemperatureLevel(celsius: summary.average).color)
+                value: Text(units.temperature(summary.average)).foregroundStyle(TemperatureLevel(celsius: summary.average).color)
                     + Text(" avg").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary),
-                detail: "hottest \(MetricFormat.celsius(summary.maximum)) · \(summary.sensorCount) sensors"
+                detail: "hottest \(units.temperature(summary.maximum)) · \(summary.sensorCount) sensors"
             )
         case .unavailable(let reason):
             Tile(title: "GPU", value: Text("—").foregroundStyle(.tertiary), detail: nil).help(reason)
@@ -91,12 +93,13 @@ private struct FanTile: View {
 
     private var range: String? {
         guard let minimum = fan.minimumRPM, let maximum = fan.maximumRPM else { return nil }
-        return "\(MetricFormat.rpm(minimum).replacingOccurrences(of: " rpm", with: "")) – \(MetricFormat.rpm(maximum))"
+        return "\(MetricFormat.rpmDigits(minimum)) – \(MetricFormat.rpm(maximum))"
     }
 }
 
 /// Every plausible reading, grouped. Key names are in tooltips; the values are what matter here.
 private struct SensorList: View {
+    @Environment(\.units) private var units
     let groups: [SensorGroupReading]
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
@@ -116,7 +119,7 @@ private struct SensorList: View {
                     if !group.values.isEmpty {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 2) {
                             ForEach(group.values, id: \.key) { value in
-                                Text(MetricFormat.celsius(value.celsius))
+                                Text(units.temperature(value.celsius))
                                     .font(.system(size: 11))
                                     .monospacedDigit()
                                     .foregroundStyle(TemperatureLevel(celsius: value.celsius).color)
@@ -142,7 +145,7 @@ private struct SensorList: View {
         guard let summary = group.summary else {
             return group.group == .performanceCores ? "idle, not reporting" : "not reporting"
         }
-        return "\(summary.sensorCount) · max \(MetricFormat.celsius(summary.maximum)) · avg \(MetricFormat.celsius(summary.average))"
+        return "\(summary.sensorCount) · max \(units.temperature(summary.maximum)) · avg \(units.temperature(summary.average))"
     }
 
     private func note(_ group: SensorGroup) -> String {

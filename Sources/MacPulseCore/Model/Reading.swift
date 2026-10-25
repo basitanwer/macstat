@@ -19,6 +19,13 @@ public enum Reading<Value: Sendable>: Sendable {
         case .unavailable(let reason): .unavailable(reason: reason)
         }
     }
+
+    public func flatMap<T: Sendable>(_ transform: (Value) -> Reading<T>) -> Reading<T> {
+        switch self {
+        case .value(let value): transform(value)
+        case .unavailable(let reason): .unavailable(reason: reason)
+        }
+    }
 }
 
 extension Reading: Equatable where Value: Equatable {}

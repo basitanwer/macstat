@@ -23,4 +23,13 @@ struct RingBufferTests {
         #expect(buffer.elements.isEmpty)
         #expect(buffer.last == nil)
     }
+
+    @Test func resizingKeepsTheNewest() {
+        var buffer = RingBuffer<Int>(capacity: 4)
+        (1...6).forEach { buffer.append($0) }
+        #expect(buffer.resized(to: 2).elements == [5, 6])
+        var grown = buffer.resized(to: 6)
+        grown.append(7)
+        #expect(grown.elements == [3, 4, 5, 6, 7])
+    }
 }

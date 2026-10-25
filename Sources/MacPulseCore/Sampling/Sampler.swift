@@ -12,6 +12,9 @@ public actor Sampler {
     private let coreKinds: [CoreKind]
     private var previousTicks: [CoreTicks]?
     private var energy = EnergyTracker()
+    /// Fed only by the once-a-minute history read, so its baseline survives the popover closing. The GPU counter
+    /// advances on its own, so after two reads this gives GPU power with nothing on screen.
+    private var historyEnergy = EnergyTracker(staleAfter: 150)
     private let processReader: (any ProcessReading)?
     private var processes = ProcessTracker()
     /// Names of ranked processes, keyed by pid and start time so a reused pid gets a fresh lookup.
@@ -54,7 +57,7 @@ public actor Sampler {
     /// Records baselines so the next `sample()` can report CPU load and power.
     public func prime(at date: Date = .now) {
         previousTicks = try? reader.cpuTicks()
-        _ = sampleEnergyCounters(at: date)
+        _ = sampleEnergyCounters(at: date, tracker: &energy)
         _ = sampleNetwork(at: date)
     }
 
@@ -65,7 +68,7 @@ public actor Sampler {
             energy = EnergyTracker()
             privilegedPower?.stop()
         }
-        if !detail.contains(.sensors) {
+        if detail.isDisjoint(with: [.sensors, .history]) {
             smcFailure = nil
         }
         if !detail.contains(.processes) {
@@ -77,17 +80,19 @@ public actor Sampler {
             connectionTraffic.reset()
         }
         let network = sampleNetwork(at: date)
+        let historyPower = detail.contains(.history) ? sampleEnergyCounters(at: date, tracker: &historyEnergy) : nil
+        let notSampled = Self.notSampledReason
         return SystemSnapshot(
             date: date,
             cpu: sampleCPU(),
             memory: sampleMemory(),
             thermal: reader.thermalLevel(),
-            power: detail.contains(.power) ? samplePower(at: date) : .unavailable("Collecting first sample"),
-            sensors: detail.contains(.sensors) ? sampleSensors() : .unavailable("Collecting first sample"),
-            processes: detail.contains(.processes) ? sampleProcesses(at: date) : .unavailable(reason: "Collecting first sample"),
+            power: detail.contains(.power) ? samplePower(at: date) : historyPower ?? .unavailable(notSampled),
+            sensors: detail.isDisjoint(with: [.sensors, .history]) ? .unavailable(notSampled) : sampleSensors(),
+            processes: detail.contains(.processes) ? sampleProcesses(at: date) : .unavailable(reason: notSampled),
             network: network,
-            networkDetails: detail.contains(.network) ? sampleNetworkDetails(primary: network, at: date) : .unavailable(reason: "Collecting first sample"),
-            networkApps: detail.contains(.network) ? sampleNetworkApps(at: date) : .unavailable(reason: "Collecting first sample"),
+            networkDetails: detail.contains(.network) ? sampleNetworkDetails(primary: network, at: date) : .unavailable(reason: notSampled),
+            networkApps: detail.contains(.network) ? sampleNetworkApps(at: date) : .unavailable(reason: notSampled),
             loadAverage: reader.loadAverage(),
             uptime: reader.uptime(now: date)
         )
@@ -110,9 +115,12 @@ public actor Sampler {
         return .value(load)
     }
 
+    /// Why a costlier reading is missing when nothing on screen asked for it. History stores it, so it must stay true there.
+    public static let notSampledReason = "Not measured: MacPulse reads this only while it's on screen"
+
     private func samplePower(at date: Date) -> ChipPower {
         privilegedPower?.start()
-        let counters = sampleEnergyCounters(at: date)
+        let counters = sampleEnergyCounters(at: date, tracker: &energy)
         guard let sample = privilegedPower?.latestSample(at: date) else { return counters }
         return counters.overriding(with: sample)
     }
@@ -169,12 +177,12 @@ public actor Sampler {
         ))
     }
 
-    private func sampleEnergyCounters(at date: Date) -> ChipPower {
+    private func sampleEnergyCounters(at date: Date, tracker: inout EnergyTracker) -> ChipPower {
         guard let energyReader else {
             return .unavailable("Power counters (IOReport) aren't available on this macOS version")
         }
         do {
-            return energy.update(try energyReader.energyCounters(), at: date)
+            return tracker.update(try energyReader.energyCounters(), at: date)
         } catch {
             return .unavailable(String(describing: error))
         }

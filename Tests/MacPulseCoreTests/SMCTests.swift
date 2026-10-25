@@ -226,7 +226,12 @@ struct SamplerSensorTests {
         smc.failing = true
         let sampler = Sampler(reader: Reader(), energyReader: nil, openSMC: { smc }, coreKinds: [])
         let hidden = await sampler.sample(detail: [])
-        #expect(hidden.sensors.cpu == .unavailable(reason: "Collecting first sample"))
+        #expect(hidden.sensors.cpu == .unavailable(reason: Sampler.notSampledReason))
+    }
+
+    @Test func historyReadReadsSensors() async {
+        let sampler = Sampler(reader: Reader(), energyReader: nil, openSMC: { FakeSMC.m2Pro() }, coreKinds: [])
+        #expect(await sampler.sample(detail: .history).sensors.cpu.value?.maximum == 56)
     }
 }
 
@@ -258,7 +263,7 @@ struct SMCConnectionTests {
 
 struct ThermalFormatTests {
     @Test func formatsTemperatureAndRPM() {
-        #expect(MetricFormat.celsius(71.6) == "72°")
+        #expect(DisplayUnits().temperature(71.6) == "72°")
         #expect(MetricFormat.rpm(0) == "0 rpm")
         #expect(MetricFormat.rpm(950) == "950 rpm")
         #expect(MetricFormat.rpm(1350) == "1,350 rpm")

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The official, coarse macOS thermal state.
-public enum ThermalLevel: Sendable, Equatable {
+public enum ThermalLevel: String, Sendable, Equatable, CaseIterable, Comparable {
     case nominal
     case fair
     case serious
@@ -16,5 +16,11 @@ public enum ThermalLevel: Sendable, Equatable {
         // A future state is treated as elevated rather than reported as nominal.
         @unknown default: self = .serious
         }
+    }
+}
+
+extension ThermalLevel {
+    public static func < (lhs: ThermalLevel, rhs: ThermalLevel) -> Bool {
+        allCases.firstIndex(of: lhs) ?? 0 < allCases.firstIndex(of: rhs) ?? 0
     }
 }

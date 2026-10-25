@@ -4,7 +4,7 @@ import SwiftUI
 struct PopoverView: View {
     let store: MetricsStore
     @Bindable var navigation: PopoverNavigation
-    let onQuit: () -> Void
+    let actions: PopoverFooter.Actions
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -23,7 +23,7 @@ struct PopoverView: View {
             case .network: networkPage
             }
             Divider()
-            PopoverFooter(onQuit: onQuit)
+            PopoverFooter(actions: actions)
         }
         .frame(width: 340)
         // Only the visible page's costlier readings are sampled.
@@ -34,6 +34,7 @@ struct PopoverView: View {
         CPUSection(
             cpu: store.snapshot?.cpu ?? .unavailable(reason: Self.collecting),
             history: store.cpuHistory.elements,
+            capacity: store.cpuHistory.capacity,
             loadAverage: store.snapshot?.loadAverage,
             machine: store.machine
         )
@@ -52,6 +53,7 @@ struct PopoverView: View {
             throughput: store.snapshot?.network ?? .unavailable(reason: Self.collecting),
             uploadHistory: store.uploadHistory.elements,
             downloadHistory: store.downloadHistory.elements,
+            capacity: store.downloadHistory.capacity,
             details: store.snapshot?.networkDetails ?? .unavailable(reason: Self.collecting),
             publicAddresses: store.publicAddresses
         )

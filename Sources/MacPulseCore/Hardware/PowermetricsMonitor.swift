@@ -89,7 +89,7 @@ public final class PowermetricsMonitor: PrivilegedPowerSource {
     }
 
     /// True when sudo would run the exact command without a password. Never prompts.
-    static func isAuthorized() -> Bool {
+    public static func isAuthorized() -> Bool {
         let check = Process()
         check.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
         check.arguments = ["-n", "-l"] + command

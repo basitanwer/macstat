@@ -4,9 +4,12 @@ import SwiftUI
 
 /// Rates and graph for the primary interface, its details, every address (click to copy) and the other interfaces.
 struct NetworkSection: View {
+    @Environment(\.units) private var units
     let throughput: Reading<NetworkThroughput>
     let uploadHistory: [Double?]
     let downloadHistory: [Double?]
+    /// Samples in a full minute of history.
+    let capacity: Int
     let details: Reading<NetworkDetails>
     let publicAddresses: PublicAddresses?
     @State private var showsInterfaces = false
@@ -23,15 +26,15 @@ struct NetworkSection: View {
                     RateLine(arrow: "↓", arrowColor: .red, value: throughput.map(\.downloadBytesPerSecond))
                 }
                 .fixedSize()
-                MirroredGraph(upload: uploadHistory, download: downloadHistory)
+                MirroredGraph(upload: uploadHistory, download: downloadHistory, capacity: capacity)
                     .frame(height: 44)
-                    .accessibilityLabel("Upload and download, last \(uploadHistory.count * 2) seconds")
+                    .accessibilityLabel("Upload and download, last minute")
             }
             HStack {
                 Text("↑ upload · ↓ download · 60 s")
                 Spacer()
                 if let peak = downloadHistory.compactMap({ $0 }).max() {
-                    Text("peak ↓ \(MetricFormat.throughput(peak))")
+                    Text("peak ↓ \(units.throughput(peak))")
                 }
             }
             .font(.system(size: 10))
@@ -84,6 +87,7 @@ struct NetworkSection: View {
 }
 
 private struct RateLine: View {
+    @Environment(\.units) private var units
     let arrow: String
     let arrowColor: Color
     let value: Reading<Double>
@@ -93,7 +97,7 @@ private struct RateLine: View {
             Text(arrow).font(.system(size: 12, weight: .semibold)).foregroundStyle(arrowColor)
             switch value {
             case .value(let bytesPerSecond):
-                let parts = MetricFormat.throughput(bytesPerSecond).split(separator: " ", maxSplits: 1)
+                let parts = units.throughput(bytesPerSecond).split(separator: " ", maxSplits: 1)
                 Text(parts.first ?? "").font(.system(size: 19, weight: .semibold))
                 Text(parts.count > 1 ? parts[1] : "").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
             case .unavailable(let reason):
@@ -137,6 +141,7 @@ private struct InterfaceCard: View {
 }
 
 private struct OtherInterfaceCard: View {
+    @Environment(\.units) private var units
     let interface: NetworkInterface
 
     var body: some View {
@@ -155,7 +160,7 @@ private struct OtherInterfaceCard: View {
 
     private var traffic: String {
         guard let rate = interface.throughput.value else { return "—" }
-        return "↑ \(MetricFormat.throughput(rate.uploadBytesPerSecond)) · ↓ \(MetricFormat.throughput(rate.downloadBytesPerSecond))"
+        return "↑ \(units.throughput(rate.uploadBytesPerSecond)) · ↓ \(units.throughput(rate.downloadBytesPerSecond))"
     }
 }
 

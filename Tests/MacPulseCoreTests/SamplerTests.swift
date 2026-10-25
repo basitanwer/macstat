@@ -100,7 +100,7 @@ struct SamplerTests {
         let start = Date(timeIntervalSinceReferenceDate: 0)
         await sampler.prime(at: start)
         let hidden = await sampler.sample(at: start.addingTimeInterval(2), detail: [])
-        #expect(hidden.power[.cpu] == .unavailable(reason: "Collecting first sample"))
+        #expect(hidden.power[.cpu] == .unavailable(reason: Sampler.notSampledReason))
         let resumed = await sampler.sample(at: start.addingTimeInterval(4))
         #expect(resumed.power[.cpu] == .unavailable(reason: "Collecting first sample"))
         #expect(await sampler.sample(at: start.addingTimeInterval(6)).power[.cpu] == .unavailable(reason: "Collecting first sample"))
@@ -123,6 +123,85 @@ struct SamplerTests {
         #expect(!privileged.running)
     }
 
+    @Test func historyReadKeepsItsOwnPowerBaseline() async {
+        // Reads: prime, then three history reads a minute apart. Only the GPU counter advances.
+        let energy = FakeEnergyReader(samples: [
+            [.cpu: 1, .gpu: 0], [.cpu: 1, .gpu: 0], [.cpu: 1, .gpu: 60_000_000_000], [.cpu: 1, .gpu: 120_000_000_000],
+        ])
+        let sampler = Sampler(reader: FakeReader(tickSamples: Array(repeating: half, count: 6)), energyReader: energy, coreKinds: [])
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        await sampler.prime(at: start)
+        #expect(await sampler.sample(at: start.addingTimeInterval(60), detail: .history).power[.gpu]
+            == .unavailable(reason: "Collecting first sample"))
+        // Ordinary samples in between read no counters and don't reset the history baseline.
+        #expect(await sampler.sample(at: start.addingTimeInterval(62), detail: []).power[.gpu]
+            == .unavailable(reason: Sampler.notSampledReason))
+        // The first change after a baseline is discarded.
+        #expect(await sampler.sample(at: start.addingTimeInterval(120), detail: .history).power[.gpu]
+            == .unavailable(reason: "Collecting first sample"))
+        let live = await sampler.sample(at: start.addingTimeInterval(180), detail: .history)
+        #expect(live.power[.gpu] == .value(1))
+        #expect(live.processes == .unavailable(reason: Sampler.notSampledReason))
+    }
+
+    @Test @MainActor func storeReadsHistoryOnceAMinute() {
+        let store = MetricsStore(machine: MachineInfo(chipName: nil, physicalMemory: nil, coreKinds: []),
+                                 sampler: Sampler(reader: FakeReader(tickSamples: []), energyReader: nil, coreKinds: []))
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        #expect(store.loopDetail(at: start) == .history)
+        #expect(store.loopDetail(at: start.addingTimeInterval(2)) == [])
+        store.visibleDetail = .network
+        #expect(store.loopDetail(at: start.addingTimeInterval(58)) == .network)
+        #expect(store.loopDetail(at: start.addingTimeInterval(60)) == [.network, .history])
+        // A clock stepping back reads again rather than waiting out the difference.
+        #expect(store.loopDetail(at: start.addingTimeInterval(30)) == [.network, .history])
+        store.keepsHistoryWhileClosed = false
+        #expect(store.loopDetail(at: start.addingTimeInterval(200)) == .network)
+    }
+
+    @Test @MainActor func storeAddsExtrasAndAlertReadings() {
+        let store = MetricsStore(machine: MachineInfo(chipName: nil, physicalMemory: nil, coreKinds: []),
+                                 sampler: Sampler(reader: FakeReader(tickSamples: []), energyReader: nil, coreKinds: []))
+        store.keepsHistoryWhileClosed = false
+        store.backgroundDetail = .power
+        var alerts = AlertSettings()
+        alerts.temperatureEnabled = true
+        store.alertSettings = alerts
+        #expect(store.loopDetail(at: .now) == [.power, .sensors])
+    }
+
+    @Test @MainActor func storeDeliversAlertsAndResizesMinuteHistories() {
+        let store = MetricsStore(machine: MachineInfo(chipName: nil, physicalMemory: nil, coreKinds: []),
+                                 sampler: Sampler(reader: FakeReader(tickSamples: []), energyReader: nil, coreKinds: []))
+        var alerts = AlertSettings()
+        alerts.cpuEnabled = true
+        alerts.cpuSeconds = 0
+        store.alertSettings = alerts
+        var delivered: [AlertKind] = []
+        store.onAlert = { delivered.append($0.kind) }
+        let load = CPULoad(user: 0.95, system: 0, perCore: [], performance: nil, efficiency: nil)
+        store.apply(SystemSnapshot(date: .now, cpu: .value(load), memory: .unavailable(reason: "x"), thermal: .nominal, power: .unavailable("x"), sensors: .unavailable("x"), processes: .unavailable(reason: "x"), network: .unavailable(reason: "x"), networkDetails: .unavailable(reason: "x"), networkApps: .unavailable(reason: "x"), loadAverage: nil, uptime: nil))
+        #expect(delivered == [.cpu])
+
+        #expect(store.cpuHistory.capacity == 30)
+        store.interval = .seconds(1)
+        #expect(store.cpuHistory.capacity == 60)
+        #expect(store.cpuHistory.elements == [0.95])
+        store.interval = .seconds(5)
+        #expect(store.downloadHistory.capacity == 12)
+    }
+
+    @Test @MainActor func loopWaitsAfterARecentSample() {
+        let store = MetricsStore(machine: MachineInfo(chipName: nil, physicalMemory: nil, coreKinds: []),
+                                 sampler: Sampler(reader: FakeReader(tickSamples: []), energyReader: nil, coreKinds: []))
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        #expect(store.waitBeforeSampling(at: start) == nil)
+        store.apply(SystemSnapshot(date: start, cpu: .unavailable(reason: "x"), memory: .unavailable(reason: "x"), thermal: .nominal, power: .unavailable("x"), sensors: .unavailable("x"), processes: .unavailable(reason: "x"), network: .unavailable(reason: "x"), networkDetails: .unavailable(reason: "x"), networkApps: .unavailable(reason: "x"), loadAverage: nil, uptime: nil))
+        #expect(store.waitBeforeSampling(at: start.addingTimeInterval(0.2)) == .milliseconds(1_800))
+        #expect(store.waitBeforeSampling(at: start.addingTimeInterval(1.6)) == nil)
+        #expect(store.waitBeforeSampling(at: start.addingTimeInterval(-5)) == nil)
+    }
+
     @Test func coreCountChangeIsReported() async {
         let two = idle + idle
         let sampler = Sampler(reader: FakeReader(tickSamples: [idle, two]), energyReader: nil, coreKinds: [])
@@ -138,6 +217,10 @@ struct SamplerTests {
         store.apply(SystemSnapshot(date: .now, cpu: .unavailable(reason: "x"), memory: .unavailable(reason: "x"), thermal: .nominal, power: .unavailable("x"), sensors: .unavailable("x"), processes: .unavailable(reason: "x"), network: .unavailable(reason: "x"), networkDetails: .unavailable(reason: "x"), networkApps: .unavailable(reason: "x"), loadAverage: nil, uptime: nil))
         #expect(store.cpuHistory.elements.count == 1)
         #expect(abs((store.cpuHistory.last ?? 0) - 0.3) < 1e-9)
+        // The Dashboard history keeps every sample, gaps included.
+        let recent = store.history.recentPoints(now: .now)
+        #expect(recent.count == 2)
+        #expect(recent.last?.cpu == .unavailable(reason: "x"))
     }
 }
 

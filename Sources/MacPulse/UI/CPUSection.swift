@@ -4,6 +4,8 @@ import SwiftUI
 struct CPUSection: View {
     let cpu: Reading<CPULoad>
     let history: [Double]
+    /// Samples in a full minute of history.
+    let capacity: Int
     let loadAverage: LoadAverage?
     let machine: MachineInfo
 
@@ -13,9 +15,9 @@ struct CPUSection: View {
             case .value(let load):
                 HStack(alignment: .bottom, spacing: 12) {
                     BigValue(value: "\(Int((load.total * 100).rounded()))", unit: "%")
-                    Sparkline(values: history, maxValue: 1)
+                    Sparkline(values: history, maxValue: 1, capacity: capacity)
                         .frame(height: 36)
-                        .accessibilityLabel("CPU history, last \(history.count * 2) seconds")
+                        .accessibilityLabel("CPU history, last minute")
                 }
                 CoreBars(perCore: load.perCore, kinds: machine.coreKinds)
                 MeterRow(label: "User", fraction: load.user, value: MetricFormat.percent(load.user))

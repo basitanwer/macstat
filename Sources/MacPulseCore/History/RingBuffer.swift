@@ -30,4 +30,11 @@ public struct RingBuffer<Element: Sendable>: Sendable {
             head = (head + 1) % capacity
         }
     }
+
+    /// A buffer of the new capacity holding the newest elements that fit.
+    public func resized(to capacity: Int) -> RingBuffer {
+        var resized = RingBuffer(capacity: capacity)
+        elements.suffix(capacity).forEach { resized.append($0) }
+        return resized
+    }
 }

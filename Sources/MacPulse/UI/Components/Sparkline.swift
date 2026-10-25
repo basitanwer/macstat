@@ -4,10 +4,11 @@ import SwiftUI
 struct Sparkline: View {
     let values: [Double]
     let maxValue: Double
+    var capacity = 30
 
     var body: some View {
         GeometryReader { geometry in
-            let points = Self.points(values, maxValue: maxValue, in: geometry.size)
+            let points = Self.points(values, maxValue: maxValue, in: geometry.size, capacity: capacity)
             ZStack {
                 Path { path in
                     path.move(to: CGPoint(x: 0, y: geometry.size.height / 2))
@@ -32,7 +33,7 @@ struct Sparkline: View {
     }
 
     /// Newest value sits at the right edge; a partly filled history starts mid-chart rather than stretching.
-    static func points(_ values: [Double], maxValue: Double, in size: CGSize, capacity: Int = 30) -> [CGPoint] {
+    static func points(_ values: [Double], maxValue: Double, in size: CGSize, capacity: Int) -> [CGPoint] {
         guard maxValue > 0, capacity > 1 else { return [] }
         let step = size.width / CGFloat(capacity - 1)
         let offset = CGFloat(capacity - values.count)

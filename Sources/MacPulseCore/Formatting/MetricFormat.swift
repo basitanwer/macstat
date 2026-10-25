@@ -26,19 +26,20 @@ public enum MetricFormat {
         return String(format: value < 1 ? "%.2f W" : "%.1f W", value)
     }
 
-    public static func celsius(_ celsius: Double) -> String {
-        "\(Int(celsius.rounded()))°"
-    }
-
     /// Whole RPM with a comma thousands separator, independent of locale.
     public static func rpm(_ rpm: Double) -> String {
+        rpmDigits(rpm) + " rpm"
+    }
+
+    /// `rpm` without the unit, for compact labels.
+    public static func rpmDigits(_ rpm: Double) -> String {
         let digits = String(Int(max(0, rpm).rounded()))
         var grouped = ""
         for (offset, digit) in digits.enumerated() {
             if offset > 0, (digits.count - offset) % 3 == 0 { grouped.append(",") }
             grouped.append(digit)
         }
-        return grouped + " rpm"
+        return grouped
     }
 
     /// Process CPU with one decimal, where 100% is one core (Activity Monitor's convention).
@@ -60,6 +61,15 @@ public enum MetricFormat {
         if value < 9_950_000 { return String(format: "%.1f MB/s", value / 1_000_000) }
         if value < 999_500_000 { return String(format: "%.0f MB/s", value / 1_000_000) }
         return String(format: "%.1f GB/s", value / 1_000_000_000)
+    }
+
+    /// Network rate in decimal megabits per second, the unit ISPs quote. A little traffic reads "<0.1 Mbps".
+    public static func bitRate(_ bytesPerSecond: Double) -> String {
+        let megabits = max(0, bytesPerSecond) * 8 / 1_000_000
+        if megabits > 0, megabits < 0.05 { return "<0.1 Mbps" }
+        if megabits < 9.95 { return String(format: "%.1f Mbps", megabits) }
+        if megabits < 999.5 { return String(format: "%.0f Mbps", megabits) }
+        return String(format: "%.1f Gbps", megabits / 1_000)
     }
 
     public static func loadAverage(_ load: LoadAverage) -> String {

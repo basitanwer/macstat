@@ -35,6 +35,20 @@ struct EnergyTrackerTests {
         #expect(power.total == 11.95)
     }
 
+    /// Two samples moments apart (an on-screen sample right before a loop tick) must not turn one counter step into a spike.
+    @Test func veryShortWindowKeepsTheBaseline() {
+        var tracker = EnergyTracker()
+        _ = tracker.update(counters(cpu: 0, gpu: 0), at: start)
+        _ = tracker.update(counters(cpu: 1, gpu: 1), at: start.addingTimeInterval(2))
+        let live = tracker.update(counters(cpu: 2_000_000_001, gpu: 400_000_001), at: start.addingTimeInterval(4))
+        #expect(live[.gpu] == .value(0.2))
+        let quick = tracker.update(counters(cpu: 2_200_000_001, gpu: 620_000_001), at: start.addingTimeInterval(4.01))
+        #expect(quick[.gpu] == .value(0.2))
+        // The baseline stayed at 4 s, so the next reading covers the whole 2 s.
+        let next = tracker.update(counters(cpu: 4_000_000_001, gpu: 820_000_001), at: start.addingTimeInterval(6))
+        #expect(next[.gpu] == .value(0.21))
+    }
+
     @Test func flatCPUCounterNeverReportsZeroWatts() {
         var tracker = EnergyTracker(staleAfter: 10)
         _ = tracker.update(counters(cpu: 5, dram: 5), at: start)
@@ -42,15 +56,15 @@ struct EnergyTrackerTests {
         #expect(early[.cpu] == .unavailable(reason: "Collecting first sample"))
         #expect(early[.memory] == .unavailable(reason: "Collecting first sample"))
         let late = tracker.update(counters(cpu: 5, dram: 5), at: start.addingTimeInterval(12))
-        #expect(late[.cpu] == .unavailable(reason: EnergyTracker.frozenReason))
-        #expect(late[.memory] == .unavailable(reason: EnergyTracker.frozenReason))
+        #expect(late[.cpu] == .unavailable(reason: tracker.frozenReason))
+        #expect(late[.memory] == .unavailable(reason: tracker.frozenReason))
     }
 
     @Test func jumpAfterLongFreezeIsDiscardedNotShownAsSpike() {
         var tracker = EnergyTracker(staleAfter: 10)
         _ = tracker.update(counters(cpu: 0), at: start)
         let jump = tracker.update(counters(cpu: 665_000_000_000), at: start.addingTimeInterval(100))
-        #expect(jump[.cpu] == .unavailable(reason: EnergyTracker.frozenReason))
+        #expect(jump[.cpu] == .unavailable(reason: tracker.frozenReason))
         // A live counter afterwards is measured from the jump, not from before it.
         let live = tracker.update(counters(cpu: 665_000_000_000 + 8_000_000_000), at: start.addingTimeInterval(102))
         #expect(live[.cpu] == .value(4))
@@ -65,7 +79,7 @@ struct EnergyTrackerTests {
         _ = tracker.update(counters(cpu: 10_000_000_000), at: start.addingTimeInterval(20))
         _ = tracker.update(counters(cpu: 900_000_000_000), at: start.addingTimeInterval(100))
         let flatAfterJump = tracker.update(counters(cpu: 900_000_000_000), at: start.addingTimeInterval(102))
-        #expect(flatAfterJump[.cpu] == .unavailable(reason: EnergyTracker.frozenReason))
+        #expect(flatAfterJump[.cpu] == .unavailable(reason: tracker.frozenReason))
     }
 
     @Test func flatCounterAfterResetStaysUnavailable() {
@@ -90,11 +104,11 @@ struct EnergyTrackerTests {
         var tracker = EnergyTracker(staleAfter: 10)
         _ = tracker.update(counters(cpu: 1, gpu: 0), at: start)
         let power = tracker.update(counters(cpu: 1, gpu: 400_000_000), at: start.addingTimeInterval(12))
-        #expect(power[.cpu] == .unavailable(reason: EnergyTracker.frozenReason))
-        #expect(power[.gpu] == .unavailable(reason: EnergyTracker.frozenReason))
+        #expect(power[.cpu] == .unavailable(reason: tracker.frozenReason))
+        #expect(power[.gpu] == .unavailable(reason: tracker.frozenReason))
         let next = tracker.update(counters(cpu: 1, gpu: 1_200_000_000), at: start.addingTimeInterval(14))
         #expect(next[.gpu] == .value(0.4))
-        #expect(next[.cpu] == .unavailable(reason: EnergyTracker.frozenReason))
+        #expect(next[.cpu] == .unavailable(reason: tracker.frozenReason))
     }
 
     @Test func missingComponentIsNotReported() {

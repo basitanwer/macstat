@@ -6,7 +6,7 @@ import SwiftUI
 struct MirroredGraph: View {
     let upload: [Double?]
     let download: [Double?]
-    var capacity = 30
+    let capacity: Int
 
     var body: some View {
         Canvas { context, size in

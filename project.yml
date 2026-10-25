@@ -20,7 +20,11 @@ targets:
   MacPulse:
     type: application
     platform: macOS
-    sources: [Sources/MacPulse]
+    sources:
+      - Sources/MacPulse
+      # Opened from Settings › General › "How it works…".
+      - path: docs/admin-power.md
+        buildPhase: resources
     dependencies:
       - target: MacPulseCore
     info:

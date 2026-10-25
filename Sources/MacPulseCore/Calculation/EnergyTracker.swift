@@ -19,7 +19,7 @@ public struct EnergyTracker: Sendable {
         Group(liveness: .gpu, members: [.gpu]),
     ]
 
-    static let frozenReason = "macOS hasn't updated this energy counter in the last 10 seconds."
+    static let minimumWindow: TimeInterval = 0.9
 
     private let staleAfter: TimeInterval
     private var baselines: [PowerComponent: Int64] = [:]
@@ -30,6 +30,10 @@ public struct EnergyTracker: Sendable {
 
     public init(staleAfter: TimeInterval = 10) {
         self.staleAfter = staleAfter
+    }
+
+    var frozenReason: String {
+        "macOS hasn't updated this energy counter in the last \(Int(staleAfter)) seconds."
     }
 
     public mutating func update(_ counters: EnergyCounters, at date: Date) -> ChipPower {
@@ -54,11 +58,16 @@ public struct EnergyTracker: Sendable {
         if key == previousKey {
             let stale = date.timeIntervalSince(changedAt) > staleAfter
             return group.members.map { component in
-                (component, stale ? .unavailable(reason: Self.frozenReason) : lastReadings[component] ?? .unavailable(reason: "Collecting first sample"))
+                (component, stale ? .unavailable(reason: frozenReason) : lastReadings[component] ?? .unavailable(reason: "Collecting first sample"))
             }
         }
 
         let window = date.timeIntervalSince(changedAt)
+        // The counters advance in steps of about a second, so a much shorter window can turn one step into a
+        // spike (0.2 J over 0.01 s reads as 20 W). Keep the baseline and wait for a longer window.
+        if window >= 0, window < Self.minimumWindow {
+            return group.members.map { ($0, lastReadings[$0] ?? .unavailable(reason: "Collecting first sample")) }
+        }
         defer { rebase(group, counters: counters, at: date) }
         guard key > previousKey else {
             confirmed.insert(group.liveness)
@@ -66,7 +75,7 @@ public struct EnergyTracker: Sendable {
         }
         guard window > 0, window <= staleAfter else {
             confirmed.insert(group.liveness)
-            return markAll(group, .unavailable(reason: Self.frozenReason))
+            return markAll(group, .unavailable(reason: frozenReason))
         }
         guard confirmed.contains(group.liveness) else {
             confirmed.insert(group.liveness)

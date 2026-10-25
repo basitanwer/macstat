@@ -27,7 +27,7 @@ public struct MemoryCounters: Sendable, Equatable {
     }
 }
 
-public enum MemoryPressure: Sendable, Equatable {
+public enum MemoryPressure: String, Sendable, Equatable, CaseIterable, Comparable {
     case normal
     case warning
     case critical
@@ -39,6 +39,10 @@ public enum MemoryPressure: Sendable, Equatable {
         case 2: self = .warning
         default: self = .normal
         }
+    }
+
+    public static func < (lhs: MemoryPressure, rhs: MemoryPressure) -> Bool {
+        allCases.firstIndex(of: lhs) ?? 0 < allCases.firstIndex(of: rhs) ?? 0
     }
 }
 

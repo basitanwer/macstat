@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Top five apps by download or upload, each with the processes it's responsible for.
 struct NetworkAppsSection: View {
+    @Environment(\.units) private var units
     let apps: Reading<NetworkAppList>
     @State private var sort = Sort.download
 
@@ -36,8 +37,8 @@ struct NetworkAppsSection: View {
 
     /// The sorted direction first; the other one smaller beside it.
     private func rates(_ app: AppTraffic) -> some View {
-        let download = Text("↓ ").foregroundStyle(.red) + Text(MetricFormat.throughput(app.downloadBytesPerSecond)).foregroundStyle(.secondary)
-        let upload = Text("↑ \(MetricFormat.throughput(app.uploadBytesPerSecond))").foregroundStyle(.secondary)
+        let download = Text("↓ ").foregroundStyle(.red) + Text(units.throughput(app.downloadBytesPerSecond)).foregroundStyle(.secondary)
+        let upload = Text("↑ \(units.throughput(app.uploadBytesPerSecond))").foregroundStyle(.secondary)
         return HStack(spacing: 6) {
             if sort == .download {
                 download
