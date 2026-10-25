@@ -4,7 +4,8 @@ Native macOS menu bar system monitor (CPU, memory, thermal, chip power, temperat
 
 - Plan and task list: `docs/plan.md` (locked product decisions at the top; resume from the first unchecked task)
 - Data sources, API tiers, confidence: `docs/feasibility.md`
-- Approved popover/menu bar design: `docs/design/menubar-mockup.html`
+- Approved designs: `docs/design/menubar-mockup.html` (menu bar + popover), `network-mockup.html`, `dashboard-mockup.html`, `settings-mockup.html`
+- Optional admin rule for live CPU power: `docs/admin-power.md`
 - Session handoff: `HANDOFF.md`
 
 ## Build
@@ -18,8 +19,8 @@ Swift 6 strict concurrency, warnings are errors, macOS 14+, ad-hoc signing, no s
 
 ## Layout
 
-- `Sources/MacPulseCore/` — static framework (must stay static: ad-hoc signing + hardened runtime rejects a dynamic one), no UI imports, unit-tested: `Model/`, `Hardware/` (Mach/sysctl/IOKit/SMC/IOReport readers), `Calculation/` (pure delta math), `Sampling/` (Sampler actor, MetricsStore), `History/`, `Formatting/`
-- `Sources/MacPulse/` — app: `App/` (AppKit: status item, popover, menu bar renderer), `UI/` (SwiftUI sections + `Components/`)
+- `Sources/MacPulseCore/` — static framework (must stay static: ad-hoc signing + hardened runtime rejects a dynamic one), no UI imports, unit-tested: `Model/`, `Hardware/` (Mach/sysctl/IOKit/SMC/IOReport readers), `Calculation/` (pure delta math), `Sampling/` (Sampler actor, MetricsStore), `History/`, `Alerts/`, `Settings/` (menu bar options, units), `Formatting/`
+- `Sources/MacPulse/` — app: `App/` (AppKit: status item, popover, menu bar renderer), `UI/` (SwiftUI popover sections, `Dashboard/`, `Settings/`, `Components/`)
 - `Tests/MacPulseCoreTests/` — Swift Testing
 
 ## Rules

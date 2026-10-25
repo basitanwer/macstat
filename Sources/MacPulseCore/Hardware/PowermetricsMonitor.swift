@@ -12,7 +12,7 @@ public protocol PrivilegedPowerSource: Sendable {
 /// Runs Apple's `powermetrics` through a password-free sudo rule the user installs (see docs/admin-power.md).
 ///
 /// On macOS 27, live CPU energy is only exposed to `powermetrics`, which holds a private Apple entitlement.
-/// The child process runs only between `start()` and `stop()`, i.e. while the popover is open.
+/// The child process runs only between `start()` and `stop()`, i.e. while something on screen shows chip power.
 public final class PowermetricsMonitor: PrivilegedPowerSource {
     /// Must match the sudoers rule exactly; sudo rejects any other arguments.
     static let command = [

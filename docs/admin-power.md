@@ -15,7 +15,7 @@ sudo install -m 0440 -o root -g wheel /tmp/macpulse.sudoers /etc/sudoers.d/macpu
 rm /tmp/macpulse.sudoers
 ```
 
-Replace `basit` with your short user name (`whoami`). MacPulse picks the rule up the next time you open the popover; no restart needed.
+Replace `basit` with your short user name (`whoami`). MacPulse picks the rule up the next time it shows power (popover, Dashboard or the chip power extra); no restart needed. Settings → General shows whether the rule is found.
 
 ## Remove
 
@@ -30,6 +30,6 @@ sudo rm /etc/sudoers.d/macpulse
 
 ## How MacPulse uses it
 
-- `powermetrics` runs only while the popover is open, sampling once a second, and is stopped when the popover closes.
+- `powermetrics` runs only while something shows chip power: the popover's System page, the Dashboard window, or the menu bar's chip power extra. It samples once a second and is stopped as soon as none of them is showing. The once-a-minute 24-hour history read doesn't start it.
 - MacPulse checks with `sudo -n -l` (never prompts). If the rule is missing or wrong, it falls back to IOReport.
 - Samples older than 3 s, or covering an unusual interval (such as the first one after wake), are ignored.

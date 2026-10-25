@@ -1,8 +1,8 @@
-# Handoff — 2026-10-24
+# Handoff — 2026-10-25
 
 ## Goal
 
-MacPulse is a native macOS menu bar system monitor for Apple Silicon (Swift 6, SwiftUI + AppKit, XcodeGen). **M5 is built and uncommitted** (owner reviews before committing). Remaining M5 items are owner checks by hand (below); **next job after that: M6** (idle CPU to the 0.3 % budget, "—" coverage tests, README).
+MacPulse is a native macOS menu bar system monitor for Apple Silicon (Swift 6, SwiftUI + AppKit, XcodeGen). **M0–M5 and the network feature are committed on `main`** (M5 in `e64f6ed`, its docs in `fb4dfe1`). The only open M5 item is the owner's hand check (below); **next job: M6** (idle CPU to the 0.3 % budget, "—" coverage tests, README).
 
 Read in this order: `CLAUDE.md`, this file, `docs/plan.md` (locked decisions table at the top, then the M5 list and M6), `docs/design/dashboard-mockup.html`, `docs/design/settings-mockup.html`.
 
@@ -26,8 +26,8 @@ Read in this order: `CLAUDE.md`, this file, `docs/plan.md` (locked decisions tab
 
 ## Current progress
 
-- **Committed on `main`:** M0–M4, the network feature, the D1 mockups.
-- **Uncommitted (this session):** all of M5. 199 tests pass, zero warnings. `docs/plan.md` M5 section is ticked with details.
+- **Committed on `main`:** M0–M5, the network feature, the D1 mockups. 199 tests, zero warnings at the M5 commit. `docs/plan.md` M5 section is ticked with details.
+- **Docs** checked against the code on 2026-10-25. The working tree is clean.
 
 **What exists today:**
 - **Menu bar** (`MenuBarRenderer`, built from parts): CPU P/E bars, Graph, Number or Hidden; memory Pie, Number or Hidden; network Graph + speeds, Graph, Speeds or Hidden (at least one part stays); extras chip temperature, fan 1, chip power. Units °C/°F and KB/s/Mbps. Not a template image (colours resolved per appearance).
@@ -111,8 +111,7 @@ The idle budget is 0.3 %; M6 should try a layer-backed status item view instead 
 - Xcode 26.6 on macOS 27 prints CoreSimulator/DVTCoreDevice plugin errors, which are harmless. Filter output on `** BUILD`, `** TEST`, `Test run with`, `✘` and `.swift:` lines.
 - The running Release build lives in `build/` (gitignored). Use `pkill -x MacPulse; open build/Build/Products/Release/MacPulse.app` to relaunch.
 - In SwiftUI popovers and windows, put `.focusable(false)` on buttons and pickers; `.focusEffectDisabled()` doesn't remove the initial focus ring.
-- **Each popover page open adds one extra column** to the 60 s histories: `visibleDetail` takes an immediate sample, then the loop samples. This existed before M5. Keep it in mind when building the 1 h raw history, where an irregular interval matters more.
-- **Activation:** since macOS 14 it's cooperative. The popover calls `NSApp.activate()` and makes its panel key. The Dashboard and Settings windows will need the same for an `LSUIElement` app to come to the front.
+- **Activation:** since macOS 14 it's cooperative. The popover calls `NSApp.activate()` and makes its panel key. The Dashboard and Settings window controllers do the same, which an `LSUIElement` app needs to come to the front.
 - On macOS 27 the popover is quite translucent over busy windows. That's native behaviour; ask before adding an opaque background.
 
 ## Next steps
@@ -121,8 +120,7 @@ The idle budget is 0.3 %; M6 should try a layer-backed status item view instead 
    - Hover a Dashboard chart: the crosshair moves on every chart, tiles and readings follow, a hatched span shows its reason.
    - Turn on an alert: macOS asks for permission once; the Alerts tab shows "Allowed". To see a real notification, set the CPU alert to 50 % for 1 minute and run a build.
    - Turn on Launch at login **only from an installed copy**: `SMAppService.mainApp` registers whatever bundle is running, which today is `build/…/Release`.
-2. **Commit when the owner says so.** Suggested split: history core; sampling (history read, loop wait, EnergyTracker window); settings + menu bar; alerts; dashboard; docs.
-3. **M6:** idle CPU (layer-backed status item), "—" coverage tests, README with the overhead numbers.
+2. **M6:** idle CPU (layer-backed status item), "—" coverage tests, README with the overhead numbers.
 
 **Known behaviour worth knowing:**
 - The hottest-P-core temperature alert can't re-arm while those sensors are idle (they only report under load); it re-arms the next time they report below threshold − 5 °C.

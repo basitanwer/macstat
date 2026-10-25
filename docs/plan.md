@@ -22,32 +22,37 @@ See [feasibility.md](feasibility.md) for the data sources behind each metric.
 
 ## Stack
 
-- Swift 6.3 (strict concurrency), SwiftUI + AppKit, macOS 14+ deployment target (needed for `@Observable` and `SMAppService`; tested on 26.5).
+- Swift 6.3 (strict concurrency), SwiftUI + AppKit, macOS 14+ deployment target (needed for `@Observable` and `SMAppService`; tested on 26.5 and 27.0.1).
 - Project generated with **XcodeGen** (`project.yml` checked in, `.xcodeproj` gitignored). No third-party packages. Charts use Swift Charts.
 - `LSUIElement` agent app (no Dock icon). Hardened Runtime on, sandbox off (see feasibility §Decisions).
 
 ## Architecture
 
 ```
-MacPulse.app
-├─ App/            AppDelegate, NSStatusItem controller, popover + window hosting
-├─ UI/             SwiftUI views: Popover/, Dashboard/, Settings/, Components/ (gauges, sparkline, metric row)
-├─ Core/           (framework target MacPulseCore — no UI imports, fully unit-tested)
-│  ├─ Model/       Metric snapshots, Provenance, Reading<T> (.value / .unavailable(reason))
-│  ├─ Collectors/  CPUCollector, MemoryCollector, ThermalStateCollector, IOReportPowerCollector,
-│  │               SMCSensorCollector, ProcessCollector
-│  ├─ Hardware/    SMCClient (read-only), IOReportBridge (dlopen)
-│  ├─ Sampling/    Sampler actor: schedules collectors at the configured interval, demand-driven
-│  ├─ History/     Fixed-capacity ring buffers + downsampling (1 h @ interval, 24 h @ 1 min)
-│  └─ Alerts/      Threshold rules with hysteresis → UserNotifications
-└─ Tests/          MacPulseCoreTests (calculations, ring buffer, downsampling, parsing, error paths)
+Sources/MacPulse/            app target (AppKit + SwiftUI)
+├─ App/                      AppDelegate, StatusItemController (status item, popover, right-click menu),
+│                            MenuBarRenderer, Dashboard/Settings window controllers, AppSettings,
+│                            AlertNotifier, LaunchAtLogin, DebugCommands (Debug builds only)
+└─ UI/                       popover sections, Dashboard/, Settings/, Components/ (sparkline, graphs, metric rows)
+Sources/MacPulseCore/        static framework, no UI imports, unit-tested
+├─ Model/                    Reading<T> (.value / .unavailable(reason)), SystemSnapshot, Provenance, per-metric models
+├─ Hardware/                 stateless Sendable readers behind protocols: Darwin (Mach/sysctl/libproc), SMC (read-only),
+│                            IOReport (dlopen), powermetrics, network (IFMIB_IFDATA, SystemConfiguration, CoreWLAN, nettop)
+├─ Calculation/              pure delta math and parsers: CPU load, memory, EnergyTracker, ProcessTracker,
+│                            ThroughputTracker, ConnectionTrafficTracker, SensorCatalog, NettopParser
+├─ Sampling/                 Sampler actor, MetricsStore (@MainActor @Observable, one loop), SampleDetail, PublicAddressFetcher
+├─ History/                  RingBuffer, History (1 h raw + 24 h of 1-minute averages), ChartTrack, DashboardTracks
+├─ Alerts/                   AlertRule, AlertMonitor (sustain, hysteresis, cooldown)
+├─ Settings/                 MenuBarOptions, DisplayUnits
+└─ Formatting/               MetricFormat, Diagnostics
+Tests/MacPulseCoreTests/     Swift Testing: calculators, trackers, parsers, history, alerts, plus live checks on real hardware
 ```
 
 Key contracts:
 
-- `protocol Collector: Sendable { associatedtype Output; func sample() async -> Output }`. Pure delta math (CPU ticks, energy → watts) lives in value types that take two raw samples, so it is testable without hardware.
-- `Sampler` (actor) owns collectors and publishes `SystemSnapshot` to a `@MainActor @Observable MetricsStore`. It runs one task loop, not a timer per collector.
-- **Demand-driven sampling:** with the popover closed, only menu bar metrics are sampled. Processes and secondary sensors are sampled only while visible.
+- Hardware readers are protocols (`SystemReading`, `SMCReading`, `EnergyReading`, `ProcessReading`, `NetworkReading`, …) with stateless `Sendable` implementations. Delta math (CPU ticks, energy → watts, bytes → rates) lives in value types that take two raw samples, so it is testable with fakes.
+- `Sampler` (actor) owns the readers and trackers and returns a `SystemSnapshot`; `MetricsStore` (`@MainActor @Observable`) runs one task loop, not a timer per reader, and keeps the 60 s and 1 h/24 h histories.
+- **Demand-driven sampling (`SampleDetail`):** with every window closed, only menu bar metrics are sampled (plus the once-a-minute history read). Power, sensors, processes and network details are sampled only while something on screen shows them.
 - Raw `UInt32` SMC FourCC parsing, `flt `/`ui8 `/`ui16`/`sp78` decoding are isolated, pure functions that each get unit tests.
 
 ## Milestones
@@ -66,9 +71,9 @@ Key contracts:
 
 ## Design notes
 
-- Popover ~340 pt wide, sections: header (thermal badge + uptime), CPU, Memory, Power, Temperatures & Fans, Top Processes, footer (Dashboard / Settings / Quit).
+- Popover ~340 pt wide: header (thermal badge + uptime), then two pages, **System** (CPU, Memory, Power, Temperatures & Fans, Top Processes) and **Network**, then the footer (Dashboard… / Settings… / Quit).
 - Monospaced digits (`.monospacedDigit()`), SF Symbols, semantic colours that adapt to light and dark; colour signals state only (green/yellow/red by threshold), not decoration.
-- Menu bar: one template-rendered image, default **per-core P/E bars + memory pie** (see `docs/design/menubar-mockup.html`). Core types come from the IODeviceTree `cpus` nodes (`cluster-type` E/P): on M2 Pro CPUs 0–3 are E, 4–11 are P.
+- Menu bar: one image (not a template since the network graph; colours resolved per menu bar appearance), default **per-core P/E bars + memory pie** (see `docs/design/menubar-mockup.html`). Core types come from the IODeviceTree `cpus` nodes (`cluster-type` E/P): on M2 Pro CPUs 0–3 are E, 4–11 are P.
 - Unavailable readings render as "—" with a tooltip explaining why, never as 0.
 
 ## Task list
