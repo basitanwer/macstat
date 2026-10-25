@@ -218,27 +218,50 @@ enum MenuBarRenderer {
         ring.stroke()
     }
 
-    /// Upload rises from the centre line, download hangs below it. One column per sample, newest on the right.
+    /// Upload rises from the centre line, download hangs below it, each a filled line. Newest on the right.
     private static func drawGraph(_ content: MenuBarContent, at x: CGFloat, palette: Palette) {
         let mid = height / 2
-        let half = mid - 0.5
         let columns = max(content.uploadColumns.count, content.downloadColumns.count, 1)
         let step = graphWidth / CGFloat(max(columns, content.columnCapacity))
         let start = x + graphWidth - CGFloat(columns) * step
-
-        for (offset, fraction) in content.uploadColumns.enumerated() {
-            guard let fraction else { continue }
-            palette.ink.setFill()
-            NSRect(x: start + CGFloat(offset) * step, y: mid, width: step, height: max(0.5, half * fraction)).fill()
-        }
-        for (offset, fraction) in content.downloadColumns.enumerated() {
-            guard let fraction else { continue }
-            let columnHeight = max(0.5, half * fraction)
-            palette.down.setFill()
-            NSRect(x: start + CGFloat(offset) * step, y: mid - columnHeight, width: step, height: columnHeight).fill()
-        }
+        drawHalf(content.uploadColumns, start: start, step: step, mid: mid, direction: 1, color: palette.ink)
+        drawHalf(content.downloadColumns, start: start, step: step, mid: mid, direction: -1, color: palette.down)
         palette.ink.withAlphaComponent(palette.ink.alphaComponent * 0.35).setFill()
         NSRect(x: x, y: mid - 0.25, width: graphWidth, height: 0.5).fill()
+    }
+
+    /// One half of the network graph, split into separate lines wherever a sample is missing.
+    private static func drawHalf(_ columns: [Double?], start: CGFloat, step: CGFloat, mid: CGFloat, direction: CGFloat, color: NSColor) {
+        let half = mid - 0.5
+        var segments: [[NSPoint]] = [[]]
+        for (offset, fraction) in columns.enumerated() {
+            guard let fraction else {
+                segments.append([])
+                continue
+            }
+            let x = start + (CGFloat(offset) + 0.5) * step
+            segments[segments.count - 1].append(NSPoint(x: x, y: mid + direction * half * min(max(fraction, 0), 1)))
+        }
+        for points in segments where !points.isEmpty {
+            // A lone sample gets a short flat line, so it stays visible.
+            let ends = points.count == 1
+                ? [NSPoint(x: points[0].x - step / 2, y: points[0].y), NSPoint(x: points[0].x + step / 2, y: points[0].y)]
+                : points
+            let line = NSBezierPath()
+            line.move(to: ends[0])
+            ends.dropFirst().forEach { line.line(to: $0) }
+            if let area = line.copy() as? NSBezierPath, let first = ends.first, let last = ends.last {
+                area.line(to: NSPoint(x: last.x, y: mid))
+                area.line(to: NSPoint(x: first.x, y: mid))
+                area.close()
+                color.withAlphaComponent(color.alphaComponent * 0.3).setFill()
+                area.fill()
+            }
+            line.lineWidth = 1.2
+            line.lineJoinStyle = .round
+            color.setStroke()
+            line.stroke()
+        }
     }
 
     /// Measured once per unit: text measurement on every redraw showed up in the idle cost.
