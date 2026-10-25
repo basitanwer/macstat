@@ -4,10 +4,10 @@ import SwiftUI
 
 /// Series colours, checked with the dataviz palette validator in light and dark (see docs/plan.md).
 enum SeriesColor {
-    static let cpu = dynamic(light: 0x007AFF, dark: 0x0A84FF)
-    static let gpu = dynamic(light: 0x0F9478, dark: 0x1FA785)
-    static let memory = dynamic(light: 0xC66A00, dark: 0xD57800)
-    static let neuralEngine = dynamic(light: 0xA24BD0, dark: 0xBF5AF2)
+    static let cpu = Color.dynamic(light: 0x007AFF, dark: 0x0A84FF)
+    static let gpu = Color.dynamic(light: 0x0F9478, dark: 0x1FA785)
+    static let memory = Color.dynamic(light: 0xC66A00, dark: 0xD57800)
+    static let neuralEngine = Color.dynamic(light: 0xA24BD0, dark: 0xBF5AF2)
 
     static func power(_ component: PowerComponent) -> Color {
         switch component {
@@ -18,13 +18,6 @@ enum SeriesColor {
         }
     }
 
-    private static func dynamic(light: Int, dark: Int) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let hex = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-            return NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
-                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
-        })
-    }
 }
 
 /// Diagonal stripes for spans that weren't measured.

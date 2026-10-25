@@ -64,8 +64,8 @@ private struct KindBadge: View {
 
     private var color: Color {
         switch kind {
-        case .official: .green
-        case .undocumented: .orange
+        case .official: .statusGreen
+        case .undocumented: .statusOrange
         case .derived: .secondary
         case .thirdParty: SeriesColor.neuralEngine
         }

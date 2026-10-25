@@ -242,7 +242,7 @@ private struct AddressRow: View {
             Spacer(minLength: 4)
             Text(hint)
                 .font(.system(size: 10, weight: isCopied ? .semibold : .regular))
-                .foregroundStyle(isCopied ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(isCopied ? AnyShapeStyle(Color.statusGreen) : AnyShapeStyle(.tertiary))
         }
         .font(.system(size: 12))
         .padding(.vertical, 2)

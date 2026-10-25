@@ -13,7 +13,7 @@ struct AlertSettingsView: View {
         Form {
             Section {
                 LabeledContent {
-                    Text(permissionText).foregroundStyle(notifier.permission == .allowed ? .green : .secondary)
+                    Text(permissionText).foregroundStyle(notifier.permission == .allowed ? Color.statusGreen : .secondary)
                 } label: {
                     Text("Notifications")
                     Text("MacPulse asks macOS for permission when you turn on the first alert.")

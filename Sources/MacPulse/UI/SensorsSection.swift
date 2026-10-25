@@ -180,7 +180,7 @@ private extension TemperatureLevel {
     var color: Color {
         switch self {
         case .normal: .primary
-        case .warm: .orange
+        case .warm: .statusOrange
         case .hot: .red
         }
     }

@@ -55,8 +55,8 @@ private struct PressureLabel: View {
 
     private var color: Color {
         switch pressure {
-        case .normal: .green
-        case .warning: .orange
+        case .normal: .statusGreen
+        case .warning: .statusOrange
         case .critical: .red
         }
     }

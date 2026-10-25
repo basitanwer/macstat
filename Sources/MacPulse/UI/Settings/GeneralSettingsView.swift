@@ -51,7 +51,7 @@ struct GeneralSettingsView: View {
                 LabeledContent {
                     Button("How it works…", action: openAdminGuide).focusable(false)
                 } label: {
-                    Text(adminRuleTitle).foregroundStyle(adminRuleInstalled == true ? .green : .secondary)
+                    Text(adminRuleTitle).foregroundStyle(adminRuleInstalled == true ? Color.statusGreen : .secondary)
                     Text("CPU power comes from powermetrics while a power view is open. Without the rule, CPU power shows \"—\".")
                 }
             }

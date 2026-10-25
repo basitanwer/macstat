@@ -30,8 +30,8 @@ struct ThermalBadge: View {
 
     private var color: Color {
         switch level {
-        case .nominal: .green
-        case .fair: .orange
+        case .nominal: .statusGreen
+        case .fair: .statusOrange
         case .serious, .critical: .red
         }
     }

@@ -125,7 +125,7 @@ struct DashboardChartsView: View, Equatable {
             Text(" of \(Int(totalGB.rounded())) GB")
             if let pressure = context.pressure {
                 Text(" · pressure ")
-                Text(pressure.rawValue).fontWeight(.semibold).foregroundStyle(pressure == .normal ? .green : pressure == .warning ? .orange : .red)
+                Text(pressure.rawValue).fontWeight(.semibold).foregroundStyle(pressure == .normal ? .statusGreen : pressure == .warning ? .statusOrange : .red)
             }
         } chart: {
             HistoryChart(lines: [ChartLine(name: "Memory", color: SeriesColor.cpu, track: memoryGB)], fillsArea: true,
@@ -175,7 +175,7 @@ struct DashboardChartsView: View, Equatable {
                         ChartLine(name: "Hottest P-core", color: SeriesColor.neuralEngine, track: performanceDegrees)],
                 yDomain: low...high,
                 yTicks: [low, (low + high) / 2, high].map { ($0, "\(Int($0.rounded()))°") },
-                rules: [ChartRule(value: warm, label: "\(Int(warm.rounded()))° warm", color: .orange),
+                rules: [ChartRule(value: warm, label: "\(Int(warm.rounded()))° warm", color: .statusOrange),
                         ChartRule(value: hot, label: "\(Int(hot.rounded()))° hot", color: .red)],
                 window: tracks.window, hover: $hover
             )
