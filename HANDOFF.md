@@ -1,4 +1,4 @@
-# Handoff — 2026-10-25
+# Handoff — 2026-11-14
 
 ## Goal
 
@@ -53,6 +53,8 @@ The extras were measured before the rate-width cache (baseline 0.65 % in that ru
 
 The idle budget is 0.3 %; M6 should try a layer-backed status item view instead of a new `NSImage` per sample (it was 0.5 % before M5 too).
 
+**M6 (2026-11-14), 10-minute runs, defaults, after a 1-minute settle:** 0.58 % before, 0.42 % with the palette and bitmap fixes, and **0.17 %** with the layer, 15 MB `footprint` throughout. A build with the image frozen after its first draw idled at 0.07 %. Setting `button.image` triggers `_updateReplicants` snapshots every sample; swapping a sublayer's `contents` doesn't, and the owner confirmed the item still updates and looks the same. Three-minute runs of one build varied 0.49–0.65 %, so compare 10-minute runs. With the owner's settings (chip temperature extra plus the temperature alert) the full SMC catalog is read every refresh, about half the samples in that profile; the original code measured 0.77 % in 180 s.
+
 ## What worked
 
 - **Checking each data source live before coding** (N1). Several plan assumptions were wrong (below), and finding that out first saved rework. Record results in `docs/feasibility.md`.
@@ -66,6 +68,10 @@ The idle budget is 0.3 %; M6 should try a layer-backed status item view instead 
 - **A throwaway probe test printing IOReport deltas once a second**, plus temporary `os.Logger` lines read with `/usr/bin/log show` (zsh's `log` builtin shadows it), settled the GPU spike in minutes instead of guessing.
 
 ## What didn't work (don't repeat)
+
+- **Setting `NSStatusItem.button.image` every sample** costs about 0.35 % idle on macOS 27 (AppKit re-snapshots the item each time). Keep a blank image of the right size on the button and swap a sublayer's `contents` instead.
+- **Redrawing the status item on every `effectiveAppearance` change.** AppKit flips the button's appearance twice per snapshot (Dark Aqua → Vibrant Dark → back), and system red resolves differently in the two, so each sample rebuilt the image three times. Colours are now resolved under the vibrant appearance, and the image is drawn once into a bitmap (a drawing-handler `NSImage` re-ran all drawing inside every snapshot).
+- **Screenshotting the status item** on macOS 27: neither `screencapture -R` nor `CGWindowList` shows it. Ask the owner to look.
 
 - **`NET_RT_IFLIST2` / `getifaddrs` byte counters.** For unprivileged apps on macOS 27 they are truncated to 32 bits and rounded to 1 KiB. Use `IFMIB_IFDATA` (`net.link.generic.ifdata.<index>.general`), which is exact 64-bit and matches `netstat` across sleep too.
 - **nettop streaming mode** (`-L 0 -s 2`) costs ~140 % of a core. Use one-shot `-L 1` per sample (~10 ms).
@@ -119,7 +125,7 @@ The idle budget is 0.3 %; M6 should try a layer-backed status item view instead 
 1. **Owner checks by hand** (can't be scripted without input):
    - Turn on an alert: macOS asks for permission once; the Alerts tab shows "Allowed". To see a real notification, set the CPU alert to 50 % for 1 minute and run a build.
    - Turn on Launch at login **only from an installed copy**: `SMAppService.mainApp` registers whatever bundle is running, which today is `build/…/Release`.
-2. **M6:** idle CPU (layer-backed status item), "—" coverage tests, README with the overhead numbers.
+2. **M6 remainder:** nothing on the budget, which is met at 0.17 %. Owner checks still worth doing: light mode, the click highlight, and a second display (the layer shows one image, so a display whose menu bar has a different tint may get the wrong colours). Optional: read only the SMC keys the menu bar extra or alert needs (unread groups stay `.unavailable`).
 
 **Known behaviour worth knowing:**
 - The hottest-P-core temperature alert can't re-arm while those sensors are idle (they only report under load); it re-arms the next time they report below threshold − 5 °C.

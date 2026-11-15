@@ -102,7 +102,7 @@ Key contracts:
 - [x] Popover UI: header, CPU section, memory section, sparkline component, footer
 - [x] Launch the app, inspect visually (light popover, dark menu bar), fix layout
 - [x] Check the popover in dark mode
-- [ ] Idle overhead is 0.5 % CPU (Release, 2 s, popover closed; 13 MB footprint, flat over 3 min; re-measured after M2 with power sampled only while the popover is open), above the 0.3 % budget. After M5 (history on): 0.58–0.59 %, 14–15 MB. Cost is AppKit redrawing the status item image; try a layer-backed custom view in M6
+- [x] Idle overhead is 0.5 % CPU (Release, 2 s, popover closed; 13 MB footprint, flat over 3 min; re-measured after M2 with power sampled only while the popover is open), above the 0.3 % budget. After M5 (history on): 0.58–0.59 %, 14–15 MB. Cost is AppKit redrawing the status item image; try a layer-backed custom view in M6 (M6: cut to 0.17 %, see below)
 
 ### M2 — Power (component-level)
 - [x] Re-verify IOReport on macOS 27: only `GPU Energy` still advances; CPU/ANE/DRAM counters frozen for unprivileged apps (see feasibility)
@@ -198,7 +198,7 @@ Key contracts:
 - [x] Dashboard-open cost: MacPulse 1.96 % + powermetrics 1.5 %, 78 MB (8.5 % / 108 MB before the chart caching)
 
 ### M6 — Hardening & docs
-- [ ] Measure the app's own CPU and RSS over 10 min idle; tune intervals to meet budget
-- [ ] Simulate unavailable providers (fake collectors) → UI tests/snapshots show "—"
-- [ ] README: build instructions, permissions (none), validated limitations, performance numbers
-- [ ] Final warning-free build + full test run
+- [x] Measure the app's own CPU and RSS over 10 min idle; tune intervals to meet budget. **Measured 2026-11-14** (Release, defaults, 2 s, everything closed, 10 min, `ps` + `footprint`): 0.58 % → 0.42 % → **0.17 %**, 15 MB throughout. Profiling showed three costs. (1) The status item rebuilt its image on every appearance flip AppKit made while snapshotting it: the button reports Dark Aqua, the menu bar uses Vibrant Dark, and system red differs between them. (2) A redrawing `NSImage` re-ran all drawing inside each snapshot. (3) Setting `button.image` at all made AppKit re-snapshot the item every sample; a build that froze the image idled at 0.07 %. Fixes: colours resolved under the vibrant appearance, one bitmap per sample, shown through a `CALayer` on the button while the button keeps a blank image of the same size for layout. Owner confirmed it looks the same and updates (2026-11-14)
+- [x] Simulate unavailable providers (fake collectors): `UnavailableProvidersTests` fails every source at once and checks each reading is unavailable with a reason, and that history, chart tracks, Diagnostics ("—" rows), alerts and the menu bar's minute histories never turn that into a number. The test target links only Core, so the SwiftUI views themselves aren't snapshot-tested
+- [x] README: build instructions, permissions (none), validated limitations, performance numbers
+- [x] Final warning-free build + full test run (202 tests)

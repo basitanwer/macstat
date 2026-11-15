@@ -7,7 +7,7 @@ import MacPulseCore
 /// passes colours resolved for the menu bar's current appearance and redraws when it changes.
 @MainActor
 enum MenuBarRenderer {
-    struct Palette {
+    struct Palette: Equatable {
         /// The menu bar's text colour: CPU, memory, upload and the rate text.
         var ink: NSColor
         /// Download.
@@ -34,19 +34,49 @@ enum MenuBarRenderer {
     private static let cellLabelFont = NSFont.systemFont(ofSize: 7.5, weight: .semibold)
     private static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
 
+    /// An image that redraws whenever it's drawn, for the Settings preview.
     static func image(for content: MenuBarContent, palette: Palette) -> NSImage {
+        let (size, draw) = layout(content, palette: palette)
+        let image = NSImage(size: size, flipped: false) { _ in
+            draw()
+            return true
+        }
+        image.accessibilityDescription = content.accessibilityLabel
+        return image
+    }
+
+    /// Drawn once into a bitmap at `scale` pixels per point, for the status item's layer.
+    static func bitmap(for content: MenuBarContent, palette: Palette, scale: CGFloat) -> NSImage {
+        let (size, draw) = layout(content, palette: palette)
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0
+        )?.retagging(with: .sRGB), let context = NSGraphicsContext(bitmapImageRep: rep) else {
+            return image(for: content, palette: palette)
+        }
+        let image = NSImage(size: size)
+        image.accessibilityDescription = content.accessibilityLabel
+        rep.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        draw()
+        NSGraphicsContext.restoreGraphicsState()
+        image.addRepresentation(rep)
+        return image
+    }
+
+    /// The image's size and a closure that draws every part left to right.
+    private static func layout(_ content: MenuBarContent, palette: Palette) -> (NSSize, () -> Void) {
         let parts = parts(for: content, palette: palette)
         let width = ceil(parts.reduce(0) { $0 + $1.width } + CGFloat(max(parts.count - 1, 0)) * itemSpacing)
-        let image = NSImage(size: NSSize(width: max(width, 1), height: height), flipped: false) { _ in
+        return (NSSize(width: max(width, 1), height: height), {
             var x: CGFloat = 0
             for part in parts {
                 part.draw(x)
                 x += part.width + itemSpacing
             }
-            return true
-        }
-        image.accessibilityDescription = content.accessibilityLabel
-        return image
+        })
     }
 
     private static func parts(for content: MenuBarContent, palette: Palette) -> [Part] {
