@@ -2,6 +2,8 @@
 
 A native macOS menu bar system monitor for Apple Silicon. It shows CPU (per-core P/E bars), memory, network, thermal state, chip power, temperatures, fans and the busiest apps.
 
+<p align="center"><img src="docs/images/popover.gif" width="366" alt="The MacPulse popover updating live as CPU load rises and falls"></p>
+
 - **Menu bar:** one item. By default it shows per-core CPU bars, a memory pie and a mirrored upload/download graph with rates. Each part can be restyled or hidden, and optional extras show chip temperature, fan speed and chip power.
 - **Popover** (left-click): a **System** page (CPU, memory, power, sensors, processes) and a **Network** page (rates, interfaces, addresses, apps using the network).
 - **Dashboard** (right-click → Dashboard…): 1-hour and 24-hour charts, plus a Diagnostics table that lists where every reading comes from.
@@ -88,3 +90,7 @@ The budget is 0.3 % idle. The menu bar item is drawn once per sample into a bitm
 - `Sources/MacPulseCore/`: a static framework with no UI code: models, hardware readers, pure calculators, the sampler, history, alerts, settings and formatting. It's unit-tested in `Tests/MacPulseCoreTests/` with Swift Testing.
 - `Sources/MacPulse/`: the app. `App/` holds the AppKit status item, popover, menu bar renderer and window controllers; `UI/` holds the SwiftUI popover, Dashboard and Settings.
 - `docs/`: the plan, the feasibility findings, the approved HTML mockups and the admin-rule guide.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
