@@ -52,12 +52,17 @@ enum MenuBarRenderer {
             bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0
-        )?.retagging(with: .sRGB), let context = NSGraphicsContext(bitmapImageRep: rep) else {
+        )?.retagging(with: .sRGB) else {
+            return image(for: content, palette: palette)
+        }
+        // Set before the context is made: the context takes its points-to-pixels scale from it. Set after,
+        // drawing lands in points as pixels, so a 2x item came out half size in the bottom-left corner.
+        rep.size = size
+        guard let context = NSGraphicsContext(bitmapImageRep: rep) else {
             return image(for: content, palette: palette)
         }
         let image = NSImage(size: size)
         image.accessibilityDescription = content.accessibilityLabel
-        rep.size = size
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
         draw()
