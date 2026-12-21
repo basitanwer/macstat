@@ -2,7 +2,7 @@
 
 A native macOS menu bar system monitor for Apple Silicon. It shows CPU (per-core P/E bars), memory, network, thermal state, chip power, temperatures, fans and the busiest apps.
 
-<p align="center"><img src="docs/images/popover.gif" width="366" alt="The MacPulse popover updating live as CPU load rises and falls"></p>
+<p align="center"><img src="docs/images/menubar.gif" width="480" alt="The MacPulse menu bar item, then its popover opening and updating live as CPU load rises and falls"></p>
 
 - **Menu bar:** one item. By default it shows per-core CPU bars, a memory pie and a mirrored upload/download graph with rates. Each part can be restyled or hidden, and optional extras show chip temperature, fan speed and chip power.
 - **Popover** (left-click): a **System** page (CPU, memory, power, sensors, processes) and a **Network** page (rates, interfaces, addresses, apps using the network).
